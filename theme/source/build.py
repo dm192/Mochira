@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the native Xcursor theme and a visual catalog. Requires Pillow and Inkscape."""
+"""Build the native Xcursor theme and a visual catalog. Requires Pillow and Inkscape or librsvg."""
 import base64, ctypes, ctypes.util, io, json, math, os, pathlib, shutil, struct, subprocess, tempfile
 from PIL import Image, ImageDraw, ImageFont
 P = pathlib.Path(__file__).resolve().parent
@@ -7,13 +7,24 @@ THEME = P.parent
 SIZES = (16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 96)
 SCALE = 8
 C = SCALE * 24
-WHITE, INK, PINK = '#fff9ff', '#201929', '#ff91c6'
+# The upstream sprite uses opaque white over half-transparent black.
+WHITE, INK, PINK = '#ffffff', '#000000', '#ff86bf'
+PERIOD_MS = 792
+FRAME_COUNT = 48
+ANGLES = tuple(i * 360 / FRAME_COUNT for i in range(FRAME_COUNT))
+
+def delays(unit=1, count=FRAME_COUNT):
+    # Round cumulative time, so quantization never accumulates across a turn.
+    boundaries = [round(i * PERIOD_MS / (count * unit)) for i in range(count+1)]
+    return [unit * (b-a) for a,b in zip(boundaries,boundaries[1:])]
+
+DELAYS = delays()
 # Twin strokes maintain recognizability on either background.
-def fill(d, colour=INK, opacity=.61):
-    return (f'<path d="{d}" fill="{colour}" fill-opacity="{opacity}" stroke="#231b30" stroke-opacity=".52" stroke-width="2.45" stroke-linejoin="round"/>'
-       f'<path d="{d}" fill="none" stroke="{WHITE}" stroke-width="1.3" stroke-linejoin="round"/>')
-def line(d, colour=WHITE, width=1.43):
-    return (f'<path d="{d}" fill="none" stroke="#251d32" stroke-opacity=".55" stroke-width="{width + 1.3}" stroke-linecap="round" stroke-linejoin="round"/>'
+def fill(d, colour=INK, opacity=.5):
+    return (f'<path d="{d}" fill="{colour}" fill-opacity="{opacity}" stroke="#000000" stroke-opacity=".24" stroke-width="2.7" stroke-linejoin="round"/>'
+       f'<path d="{d}" fill="none" stroke="{WHITE}" stroke-width="1.55" stroke-linejoin="round"/>')
+def line(d, colour=WHITE, width=1.55):
+    return (f'<path d="{d}" fill="none" stroke="#000000" stroke-opacity=".39" stroke-width="{width + 1.55}" stroke-linecap="round" stroke-linejoin="round"/>'
        f'<path d="{d}" fill="none" stroke="{colour}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round"/>')
 def circ(x,y,r):
     return line(f'M{x+r} {y}a{r} {r} 0 1 0 {-2*r} 0a{r} {r} 0 1 0 {2*r} 0')
@@ -24,7 +35,7 @@ def tr(s, x, y, k=1):
 def dot(x,y,r=.75,c=PINK):
     return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{c}"/>'
 def badge(d):
-    return f'<circle cx="17.6" cy="17.6" r="4.8" fill="{INK}" fill-opacity=".84" stroke="#261a2d" stroke-opacity=".52" stroke-width="2.1"/>' + circ(17.6,17.6,4.8) + line(d, PINK, 1.28)
+    return f'<circle cx="17.6" cy="17.6" r="4.65" fill="{INK}" fill-opacity=".73" stroke="#261a2d" stroke-opacity=".52" stroke-width="2.1"/>' + circ(17.6,17.6,4.65) + line(d, PINK, 1.08)
 def svgimg(im,x,y,w,h):
     tmp=io.BytesIO(); im.save(tmp,format='PNG')
     return f'<image x="{x}" y="{y}" width="{w}" height="{h}" href="data:image/png;base64,{base64.b64encode(tmp.getvalue()).decode()}"/>'
@@ -45,18 +56,18 @@ D='03  Drag & feedback'
 T='04  Precision'
 S='05  Scroll'
 add(B,'default','Default',arrow,POINTER)
-hand = fill('M7.3 13.1V5.2c0-1.1.8-1.9 1.8-1.9 1 0 1.8.8 1.8 1.9v5.6c.3-.7.9-1.1 1.6-1.1s1.3.4 1.5 1c.3-.5.8-.8 1.5-.8.8 0 1.4.5 1.7 1.2.3-.3.7-.5 1.2-.5.9 0 1.6.7 1.6 1.7v2c0 2.3-.7 4.5-2.3 5.8-.9.8-2.1 1.2-3.6 1.2-2.2 0-4.1-.9-5.8-2.4l-4-3.9c-.8-.8-.8-1.8-.2-2.5.6-.7 1.6-.8 2.3-.1z')+circ(21,21,1.25)
+hand = fill('M7.3 13.1V5.2c0-1.1.8-1.9 1.8-1.9 1 0 1.8.8 1.8 1.9v5.6c.3-.7.9-1.1 1.6-1.1s1.3.4 1.5 1c.3-.5.8-.8 1.5-.8.8 0 1.4.5 1.7 1.2.3-.3.7-.5 1.2-.5.9 0 1.6.7 1.6 1.7v2c0 2.3-.7 4.5-2.3 5.8-.9.8-2.1 1.2-3.6 1.2-2.2 0-4.1-.9-5.8-2.4l-4-3.9c-.8-.8-.8-1.8-.2-2.5.6-.7 1.6-.8 2.3-.1z')
 add(B,'pointer','Link',hand,(9.1,3.3))
 beam = line('M7.4 4.6H9c1.5 0 3 .9 3 2.6v9.6c0 1.7-1.5 2.6-3 2.6H7.4m9.2-14.8H15c-1.5 0-3 .9-3 2.6m4.6 12.2H15c-1.5 0-3-.9-3-2.6')
 add(B,'text','Text',beam)
 add(B,'vertical-text','Vertical text',rot(beam,90))
 add(B,'help','Help',short_arrow+badge('M16.05 16.6c0-1.15 2.95-1.15 2.95.1 0 .8-1.45.9-1.45 1.8m.05 1.42h.05'),SHORT)
-add(B,'context-menu','Context menu',short_arrow+badge('M15.5 16.25h4.2m-4.2 1.35h4.2m-4.2 1.35h4.2'),SHORT)
+add(B,'context-menu','Context menu',short_arrow+badge('M15.8 15.6h3.6m-3.6 2h3.6m-3.6 2h3.6'),SHORT)
 def loader(x,y,r,a):
     return (f'<circle cx="{x}" cy="{y}" r="{r}" fill="none" stroke="#9386a8" stroke-opacity=".70" stroke-width="1.15"/>'
-            +rot(line(f'M{x} {y-r}a{r} {r} 0 1 1 {-r} {r}',WHITE,1.45)+dot(x,y-r,.78),a,x,y))
-add(B,'progress','Working',[short_arrow+loader(17.8,18.2,3.55,a) for a in range(0,360,30)],SHORT)
-add(B,'wait','Wait',[loader(12,12,7.2,a) for a in range(0,360,30)])
+            +rot(line(f'M{x} {y-r}a{r} {r} 0 1 1 {-r} {r}',WHITE,1.45)+dot(x,y-r,.96),a,x,y))
+add(B,'progress','Working',[short_arrow+loader(17.8,17.9,3.65,a) for a in ANGLES],SHORT)
+add(B,'wait','Wait',[loader(12,12,7.2,a) for a in ANGLES])
 double=fill('M3 12l5.4-4.9v3.55h2.25v2.7H8.4v3.55z M21 12l-5.4 4.9v-3.55h-2.25v-2.7h2.25V7.1z')
 for key,label,a in [('ew-resize','Horizontal',0),('ns-resize','Vertical',90),('nwse-resize','Diagonal NW–SE',45),('nesw-resize','Diagonal NE–SW',-45)]:
     add(R,key,label,rot(double,a))
@@ -85,7 +96,7 @@ add(T,'color-picker','Eyedropper',fill('M3.3 20.4l1.4-4.65 8.7-8.7 2.4 2.4-8.6 8
 add(T,'pencil','Pencil',fill('m3.4 20.6 1.1-4.1 11-11 3 3-11 11z m12.3-15.3 1.65-1.65a1.25 1.25 0 0 1 1.75 0l1.25 1.25a1.25 1.25 0 0 1 0 1.75L18.7 8.3z')+dot(3.4,20.6,.65),(3.4,20.6))
 add(T,'X_cursor','Unavailable',fill('M5.2 3.9 12 10.6l6.8-6.7 1.3 1.3-6.7 6.8 6.7 6.8-1.3 1.3-6.8-6.7-6.8 6.7-1.3-1.3 6.7-6.8-6.7-6.8z'))
 add(T,'none','Hidden','')
-scroll_edge=fill('M12 3.1l3 3.85H9z')
+scroll_edge=fill('M12 2.5l2.85 3.7h-5.7z')
 add(S,'all-scroll','Free scroll',circ(12,12,4)+''.join(rot(scroll_edge,a) for a in (0,90,180,270)))
 add(S,'ew-scroll','Horizontal scroll',circ(12,12,4)+rot(scroll_edge,90)+rot(scroll_edge,270))
 add(S,'ns-scroll','Vertical scroll',circ(12,12,4)+scroll_edge+rot(scroll_edge,180))
@@ -167,11 +178,11 @@ def xcursor(frames,hot,dest):
     header_size=16+12*len(SIZES)*len(frames)
     for n in SIZES:
         x,y=(min(n-1,round(k*n/24)) for k in hot)
-        for b in frames:
-            pix=b.resize((n,n),Image.Resampling.LANCZOS)
+        for i,frame in enumerate(frames):
+            pix=frame.resize((n,n),Image.Resampling.LANCZOS)
             table.extend(packed(0xfffd0002,n,header_size+len(data)))
-            data.extend(packed(36,0xfffd0002,n,1,n,n,x,y,66 if len(frames)>1 else 0))
-            for r,g,b,a in pix.getdata():
+            data.extend(packed(36,0xfffd0002,n,1,n,n,x,y,DELAYS[i] if len(frames)>1 else 0))
+            for r,g,b,a in struct.iter_unpack('4B', pix.tobytes()):
                 data.extend(bytes(((b*a+127)//255,(g*a+127)//255,(r*a+127)//255,a)))
     dest.write_bytes(b'Xcur'+packed(16,0x10000,len(SIZES)*len(frames))+table+data)
 
@@ -185,7 +196,19 @@ def render():
     atlas=P/'cursor-atlas.svg'; atlas.write_text('\n'.join(parts))
     with tempfile.TemporaryDirectory(prefix='outline-') as td:
         temp=pathlib.Path(td)/'atlas.png'
-        subprocess.run(['inkscape',str(atlas),'-o',str(temp)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        if shutil.which('inkscape'):
+            subprocess.run(['inkscape',str(atlas),'-o',str(temp)],check=True)
+        else:
+            import gi
+            gi.require_version('Rsvg', '2.0')
+            from gi.repository import Rsvg
+            import cairo
+            gi.require_foreign('cairo')
+            surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, C*cols, C*rows)
+            viewport = Rsvg.Rectangle()
+            viewport.width, viewport.height = C*cols, C*rows
+            Rsvg.Handle.new_from_file(str(atlas)).render_document(cairo.Context(surface), viewport)
+            surface.write_to_png(str(temp))
         im=Image.open(temp).convert('RGBA')
         if im.size != (C*cols,C*rows): raise RuntimeError(im.size)
         result={}
@@ -211,9 +234,14 @@ def validate(images,dest):
             for i in range(p.contents.count):
                 c=p.contents.images[i].contents
                 assert (c.width,c.height,c.x,c.y)==(n,n,*[min(n-1,round(k*n/24)) for k in hot]),(key,n)
-                assert c.delay == (66 if len(images[key])>1 else 0)
+                assert c.delay == (DELAYS[i] if len(images[key])>1 else 0)
             L.XcursorImagesDestroy(p)
-        if key!='none': assert all(el.getbbox() for el in images[key])
+        for frame in images[key]:
+            bounds = frame.getbbox()
+            if key == 'none':
+                assert bounds is None
+            else:
+                assert bounds and min(bounds[:2]) > 0 and max(bounds[2:]) < C, (key, bounds)
     for alias,key in alias_to.items():
         assert (dest/alias).is_symlink() and (dest/alias).resolve()==(dest/key).resolve()
     ad=pathlib.Path('/usr/share/icons/Adwaita/cursors')
@@ -236,7 +264,7 @@ def draw_preview(images):
     d.rounded_rectangle((43,39,72,44),3,fill='#fa8cc3')
     d.text((84,34),'CURSOR STUDIES   /   FULL SET',font=font(13,True),fill='#f4a6ce')
     d.text((40,59),'Osu Outline',font=font(49,True),fill='#f9f5ff')
-    d.text((43,123),f'{len(shapes)} states   /   4× dark preview + 24 px light proof',font=font(16),fill='#c7b9d4')
+    d.text((43,123),f'{len(shapes)} states   /   80 px dark preview + 24 px light proof',font=font(16),fill='#c7b9d4')
     d.text((1317,125),'LINUX  ·  XCURSOR',anchor='ra',font=font(13,True),fill='#bcaad0')
     gridw=150; gap=11
     for group, keys, y in sections:
@@ -261,7 +289,8 @@ def draw_preview(images):
     im.save(THEME.parent/'Osu-Outline-Complete-preview.png',optimize=True)
     # Isolated four-up animated proof at 4x.
     gif=[]
-    for i in range(12):
+    # GIF viewers often clamp 10 ms delays. Sample every second frame.
+    for i in range(0, FRAME_COUNT, 2):
         frame=Image.new('RGB',(584,184),'#19151f')
         g=ImageDraw.Draw(frame)
         for j,(key,bg) in enumerate((('progress','#261e30'),('wait','#261e30'),('progress','#f2eaf5'),('wait','#f2eaf5'))):
@@ -271,7 +300,7 @@ def draw_preview(images):
             frame.paste(icon,(x+19,29),icon)
             g.text((x+66,146),'WORKING' if key=='progress' else 'WAIT',anchor='mm',font=font(11,True),fill='#d8c8e1' if j<2 else '#5d4a6c')
         gif.append(frame)
-    gif[0].save(THEME.parent/'Osu-Outline-busy.gif',save_all=True,append_images=gif[1:],duration=66,loop=0,optimize=True)
+    gif[0].save(THEME.parent/'Osu-Outline-busy.gif',save_all=True,append_images=gif[1:],duration=delays(10, len(gif)),loop=0,optimize=True)
 
 if __name__=='__main__':
     dest=THEME/'cursors'; dest.mkdir(exist_ok=True)

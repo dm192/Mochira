@@ -53,7 +53,7 @@
       2.3,
       1.6
     ],
-    "frames": 12
+    "frames": 48
   },
   "wait": {
     "title": "Wait",
@@ -61,7 +61,7 @@
       12,
       12
     ],
-    "frames": 12
+    "frames": 48
   },
   "ew-resize": {
     "title": "Horizontal",
