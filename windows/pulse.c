@@ -7,56 +7,106 @@
 #include <math.h>
 #include <stdint.h>
 
-enum { SIDE = 192, TRAY = WM_APP + 1 };
+#include "feedback.h"
+
+enum { TRAY = WM_APP + 1 };
 static NOTIFYICONDATAW tray;
 static HDC canvas;
 static uint32_t *pixels;
 
-static void paint(HWND hwnd, POINT pos, double scale, double light) {
-    double radius = max(12, min(72, GetSystemMetrics(SM_CXCURSOR) * .54)) * scale;
-    for (int y = 0; y < SIDE; y++) {
-        for (int x = 0; x < SIDE; x++) {
-            double d = hypot(x - SIDE/2, y - SIDE/2);
-            double edge = fabs(d - radius);
-            double alpha = (d < radius ? .38 : 0) + .42 * exp(-edge * edge / 24)
-                           + .52 * max(0., 1. - edge / 2.);
-            uint32_t a = (uint32_t)(255 * light * min(1., alpha));
-            pixels[y * SIDE + x] = (a << 24) | (a << 16) |
-                                    ((a * 90 / 255) << 8) | (a * 179 / 255);
+// GetIconInfo returns private GDI bitmaps, but the cursor handle stays borrowed.
+static BOOL read_shape(HCURSOR cursor, Shape *s) {
+    ICONINFO icon = {0};
+    BITMAP bm;
+    BOOL ok = FALSE;
+    if (!GetIconInfo(cursor, &icon)) return FALSE;
+    HBITMAP bitmap = icon.hbmColor ? icon.hbmColor : icon.hbmMask;
+    if (!GetObjectW(bitmap, sizeof(bm), &bm)) goto done;
+    int w = bm.bmWidth, h = icon.hbmColor ? bm.bmHeight : bm.bmHeight/2;
+    if (w <= 0 || h <= 0 || w > MAX_CURSOR || h > MAX_CURSOR ||
+        icon.xHotspot >= (DWORD)w || icon.yHotspot >= (DWORD)h) goto done;
+    s->width = w;
+    s->height = h;
+    s->hot_x = icon.xHotspot;
+    s->hot_y = icon.yHotspot;
+    BITMAPINFO format = {.bmiHeader = {.biSize = sizeof(BITMAPINFOHEADER),
+        .biWidth = w, .biHeight = -h, .biPlanes = 1, .biBitCount = 32,
+        .biCompression = BI_RGB}};
+    static uint32_t raw[2 * MAX_CURSOR * MAX_CURSOR];
+    int any = 0;
+    if (icon.hbmColor && bm.bmBitsPixel == 32 &&
+        GetDIBits(canvas, icon.hbmColor, 0, h, raw, &format, DIB_RGB_COLORS) == h) {
+        for (int i = 0; i < w*h; ++i) {
+            s->alpha[i] = raw[i] >> 24;
+            any |= s->alpha[i];
         }
     }
-    SIZE size = {SIDE, SIDE};
-    POINT origin = {0, 0}, dst = {pos.x - SIDE/2, pos.y - SIDE/2};
-    BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-    UpdateLayeredWindow(hwnd, NULL, &dst, &size, canvas, &origin, 0, &blend, ULW_ALPHA);
-    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    if (!any) {
+        // Legacy masks have AND on top and XOR below for monochrome cursors.
+        int rows = icon.hbmColor ? h : 2*h;
+        format.bmiHeader.biHeight = -rows;
+        format.bmiHeader.biSizeImage = 0;
+        if (!icon.hbmMask ||
+            GetDIBits(canvas, icon.hbmMask, 0, rows, raw, &format, DIB_RGB_COLORS) != rows)
+            goto done;
+        for (int i = 0; i < w*h; ++i) {
+            s->alpha[i] = !(raw[i] & 255) || (!icon.hbmColor && (raw[i+w*h] & 255)) ? 255 : 0;
+            any |= s->alpha[i];
+        }
+    }
+    if (any) {
+        prepare(s);
+        ok = TRUE;
+    }
+done:
+    if (icon.hbmMask) DeleteObject(icon.hbmMask);
+    if (icon.hbmColor) DeleteObject(icon.hbmColor);
+    return ok;
 }
 
 static void tick(HWND hwnd) {
-    static BOOL held, animating;
-    static ULONGLONG start;
-    static POINT last;
-    BOOL down = ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000) != 0;
-    ULONGLONG now = GetTickCount64();
-    if (down != held) {
-        held = down;
-        animating = TRUE;
-        start = now;
-    }
-    if (!animating) return;
-    double t = (now - start) / (down ? 800. : 500.);
+    static Pulse pulse;
+    static Shape shape;
+    static HCURSOR cached;
+    static double refreshed;
+    static BOOL settled;
+    int buttons = (GetAsyncKeyState(VK_LBUTTON) & 0x8000 ? 1 : 0) |
+                  (GetAsyncKeyState(VK_RBUTTON) & 0x8000 ? 2 : 0);
+    LARGE_INTEGER ticks, frequency;
+    QueryPerformanceCounter(&ticks);
+    QueryPerformanceFrequency(&frequency);
+    double now = ticks.QuadPart * 1000. / frequency.QuadPart;
     CURSORINFO info = {.cbSize = sizeof(info)};
-    if (!down && t >= 1.) animating = FALSE;
-    if (!animating || !GetCursorInfo(&info) || info.flags != CURSOR_SHOWING) {
-        ShowWindow(hwnd, SW_HIDE);
+    if (!advance(&pulse, buttons, now) || !GetCursorInfo(&info) ||
+        !(info.flags & CURSOR_SHOWING) || (info.flags & CURSOR_SUPPRESSED) || !info.hCursor)
+        goto hide;
+
+    // Refresh even when stationary: a handle can be reused or change at a DPI boundary.
+    BOOL changed = info.hCursor != cached || now - refreshed >= 200.;
+    if (changed) {
+        if (!read_shape(info.hCursor, &shape)) goto hide;
+        cached = info.hCursor;
+        refreshed = now;
+    }
+    POINT dst = {info.ptScreenPos.x - shape.hot_x - PAD,
+                 info.ptScreenPos.y - shape.hot_y - PAD};
+    if (settled && !changed && pulse.light == 1. && buttons) {
+        SetWindowPos(hwnd, NULL, dst.x, dst.y, 0, 0, SWP_NOACTIVATE | SWP_NOSIZE | SWP_NOZORDER);
         return;
     }
-    if (down && t >= 1. && IsWindowVisible(hwnd) &&
-        last.x == info.ptScreenPos.x && last.y == info.ptScreenPos.y) return;
-    last = info.ptScreenPos;
-    double fade = pow(1. - min(t, 1.), 5.);
-    double scale = down ? .90 + .10 * fade : 1. - .10 * exp2(-10.*t) * cos(20.944*t);
-    paint(hwnd, last, scale, down ? 1. - fade : fade);
+    SIZE size = {shape.width + PAD*2, shape.height + PAD*2};
+    POINT origin = {0, 0};
+    BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    render(&shape, &pulse, pixels);
+    if (!UpdateLayeredWindow(hwnd, NULL, &dst, &size, canvas, &origin, 0, &blend, ULW_ALPHA))
+        goto hide;
+    if (!IsWindowVisible(hwnd)) ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    settled = buttons && pulse.light == 1.;
+    return;
+hide:
+    if (IsWindowVisible(hwnd)) ShowWindow(hwnd, SW_HIDE);
+    cached = NULL;
+    settled = FALSE;
 }
 
 static LRESULT CALLBACK handler(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
