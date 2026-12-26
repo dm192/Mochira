@@ -1,0 +1,240 @@
+diff -urN orig/src/backends/meta-cursor-renderer.c src/src/backends/meta-cursor-renderer.c
+--- orig/src/backends/meta-cursor-renderer.c
++++ src/src/backends/meta-cursor-renderer.c
+@@ -56,6 +56,13 @@
+ {
+   MetaBackend *backend;
+
++  gboolean pulse_enabled;
++  guint pulse_source;
++  guint pulse_buttons;
++  gint64 pulse_start;
++  float pulse_scale;
++  float pulse_tint;
++
+   float current_x;
+   float current_y;
+
+@@ -149,6 +156,12 @@
+   if (cursor)
+     {
+       dst_rect = meta_cursor_renderer_calculate_rect (renderer, cursor);
++      /* Change only the painted quad, never the pointer or monitor geometry. */
++      float scale = priv->pulse_scale;
++      dst_rect.origin.x = priv->current_x + (dst_rect.origin.x - priv->current_x) * scale;
++      dst_rect.origin.y = priv->current_y + (dst_rect.origin.y - priv->current_y) * scale;
++      dst_rect.size.width *= scale;
++      dst_rect.size.height *= scale;
+       align_cursor_position (renderer, &dst_rect);
+
+       texture = clutter_cursor_get_texture (cursor, NULL, NULL);
+@@ -179,7 +192,8 @@
+                                     priv->stage_overlay,
+                                     texture,
+                                     &matrix,
+-                                    &dst_rect);
++                                    &dst_rect,
++                                    priv->pulse_tint);
+ }
+
+ static void
+@@ -276,6 +290,7 @@
+   MetaCursorRendererPrivate *priv = meta_cursor_renderer_get_instance_private (renderer);
+   ClutterActor *stage = meta_backend_get_stage (priv->backend);
+
++  g_clear_handle_id (&priv->pulse_source, g_source_remove);
+   if (priv->stage_overlay)
+     meta_stage_remove_cursor_overlay (META_STAGE (stage), priv->stage_overlay);
+
+@@ -343,6 +358,76 @@
+ static void
+ meta_cursor_renderer_init (MetaCursorRenderer *renderer)
+ {
++  MetaCursorRendererPrivate *priv = meta_cursor_renderer_get_instance_private (renderer);
++  g_autofree char *flag = g_build_filename (g_get_user_config_dir (),
++                                           "osu-outline", "native-click", NULL);
++
++  priv->pulse_scale = 1.f;
++  priv->pulse_enabled = g_file_test (flag, G_FILE_TEST_IS_REGULAR);
++}
++
++gboolean
++meta_cursor_renderer_is_pulsing (MetaCursorRenderer *renderer)
++{
++  MetaCursorRendererPrivate *priv = meta_cursor_renderer_get_instance_private (renderer);
++
++  return priv->pulse_buttons != 0 || priv->pulse_source != 0;
++}
++
++static gboolean
++pulse_frame (gpointer data)
++{
++  MetaCursorRenderer *renderer = data;
++  MetaCursorRendererPrivate *priv = meta_cursor_renderer_get_instance_private (renderer);
++  gboolean down = priv->pulse_buttons != 0;
++  float t = (g_get_monotonic_time () - priv->pulse_start) /
++            (down ? 800000.f : 500000.f);
++
++  if (t >= 1.f)
++    {
++      priv->pulse_source = 0;
++      priv->pulse_scale = down ? .90f : 1.f;
++      priv->pulse_tint = down ? 1.f : 0.f;
++    }
++  else
++    {
++      float fade = powf (1.f - t, 5.f);
++      priv->pulse_tint = down ? 1.f - fade : fade;
++      priv->pulse_scale = down ? 1.f - .10f * priv->pulse_tint :
++                          1.f - .10f * exp2f (-10.f * t) * cosf (20.944f * t);
++    }
++
++  meta_cursor_renderer_force_update (renderer);
++  return t < 1.f;
++}
++
++void
++meta_cursor_renderer_pulse (MetaCursorRenderer *renderer,
++                            unsigned int        button,
++                            gboolean            pressed)
++{
++  MetaCursorRendererPrivate *priv;
++  guint previous;
++
++  if (!renderer || (button != 1 && button != 3))
++    return;
++
++  priv = meta_cursor_renderer_get_instance_private (renderer);
++  if (!priv->pulse_enabled)
++    return;
++
++  previous = priv->pulse_buttons;
++  if (pressed)
++    priv->pulse_buttons |= 1u << button;
++  else
++    priv->pulse_buttons &= ~(1u << button);
++
++  if (!!previous == !!priv->pulse_buttons)
++    return;
++
++  priv->pulse_start = g_get_monotonic_time ();
++  if (!priv->pulse_source)
++    priv->pulse_source = g_timeout_add (16, pulse_frame, renderer);
+ }
+
+ static gboolean
+diff -urN orig/src/backends/meta-cursor-renderer.h src/src/backends/meta-cursor-renderer.h
+--- orig/src/backends/meta-cursor-renderer.h
++++ src/src/backends/meta-cursor-renderer.h
+@@ -61,6 +61,11 @@
+                                       ClutterCursor      *cursor);
+
+ void meta_cursor_renderer_update_position (MetaCursorRenderer *renderer);
++void meta_cursor_renderer_pulse (MetaCursorRenderer *renderer,
++                                 unsigned int        button,
++                                 gboolean            pressed);
++gboolean meta_cursor_renderer_is_pulsing (MetaCursorRenderer *renderer);
++
+ void meta_cursor_renderer_force_update (MetaCursorRenderer *renderer);
+
+ META_EXPORT_TEST
+diff -urN orig/src/backends/meta-stage-private.h src/src/backends/meta-stage-private.h
+--- orig/src/backends/meta-stage-private.h
++++ src/src/backends/meta-stage-private.h
+@@ -53,7 +53,8 @@
+                                                       MetaOverlay             *overlay,
+                                                       CoglTexture             *texture,
+                                                       const graphene_matrix_t *matrix,
+-                                                      const graphene_rect_t   *dst_rect);
++                                                      const graphene_rect_t   *dst_rect,
++                                                      float                    tint);
+
+ void meta_overlay_set_visible (MetaOverlay *overlay,
+                                gboolean     is_visible);
+diff -urN orig/src/backends/meta-stage.c src/src/backends/meta-stage.c
+--- orig/src/backends/meta-stage.c
++++ src/src/backends/meta-stage.c
+@@ -49,6 +49,7 @@
+   gboolean is_visible;
+
+   CoglPipeline *pipeline;
++  int tint_location;
+   CoglTexture *texture;
+
+   graphene_matrix_t transform;
+@@ -80,6 +81,7 @@
+
+   overlay = g_new0 (MetaOverlay, 1);
+   overlay->stage = stage;
++  overlay->tint_location = -1;
+   overlay->pipeline = cogl_pipeline_new (ctx);
+   overlay->view_states = g_hash_table_new_full (NULL, NULL, NULL, g_free);
+
+@@ -478,8 +480,27 @@
+                                   MetaOverlay             *overlay,
+                                   CoglTexture             *texture,
+                                   const graphene_matrix_t *matrix,
+-                                  const graphene_rect_t   *dst_rect)
++                                  const graphene_rect_t   *dst_rect,
++                                  float                    tint)
+ {
++  /* Keep premultiplied alpha and the cursor silhouette, including transparent
++   * padding. Lift dark interiors and tint highlights without a second sprite. */
++  if (tint > 0.f && overlay->tint_location < 0)
++    {
++      g_autoptr (CoglSnippet) snippet =
++        cogl_snippet_new (COGL_SNIPPET_HOOK_FRAGMENT,
++                          "uniform float osu_tint;",
++                          "vec3 pink = vec3(0.68, 0.03, 0.26) * cogl_color_out.a"
++                          " + vec3(0.32, 0.39, 0.46) * cogl_color_out.rgb;"
++                          "cogl_color_out.rgb = mix(cogl_color_out.rgb, pink, osu_tint);");
++
++      cogl_pipeline_add_snippet (overlay->pipeline, snippet);
++      overlay->tint_location =
++        cogl_pipeline_get_uniform_location (overlay->pipeline, "osu_tint");
++    }
++  if (overlay->tint_location >= 0)
++    cogl_pipeline_set_uniform_1f (overlay->pipeline, overlay->tint_location, tint);
++
+   meta_overlay_set (overlay, texture, matrix, dst_rect);
+   queue_redraw_for_cursor_overlay (stage, overlay);
+ }
+diff -urN orig/src/backends/native/meta-cursor-renderer-native.c src/src/backends/native/meta-cursor-renderer-native.c
+--- orig/src/backends/native/meta-cursor-renderer-native.c
++++ src/src/backends/native/meta-cursor-renderer-native.c
+@@ -417,7 +417,8 @@
+           cursor_stage_view->is_hw_cursor_valid = TRUE;
+           has_hw_cursor = FALSE;
+         }
+-      else if (cursor && !meta_backend_is_hw_cursors_inhibited (backend))
++      else if (cursor && !meta_backend_is_hw_cursors_inhibited (backend) &&
++               !meta_cursor_renderer_is_pulsing (cursor_renderer))
+         {
+           clutter_cursor_realize_texture (cursor);
+
+diff -urN orig/src/core/events.c src/src/core/events.c
+--- orig/src/core/events.c
++++ src/src/core/events.c
+@@ -21,6 +21,7 @@
+  */
+
+ #include "config.h"
++#include "backends/meta-cursor-renderer.h"
+
+ #include "core/events.h"
+
+@@ -163,6 +164,14 @@
+     }
+
+   source_device = clutter_event_get_source_device (event);
++  /* Observe only. Never claim an event or change its target. */
++  if ((event_type == CLUTTER_BUTTON_PRESS || event_type == CLUTTER_BUTTON_RELEASE) &&
++      source_device &&
++      (clutter_input_device_get_capabilities (source_device) & CLUTTER_INPUT_CAPABILITY_POINTER))
++    meta_cursor_renderer_pulse (meta_backend_get_cursor_renderer (backend),
++                                clutter_event_get_button (event),
++                                event_type == CLUTTER_BUTTON_PRESS);
++
+   clutter_seat_a11y_update (seat, event);
+
+   if (wayland_text_input &&

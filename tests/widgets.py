@@ -143,6 +143,66 @@ def run(enabled):
     assert events.count(('click', 1)) == 62
     return events.copy()
 
+if os.environ.get('NATIVE'):
+    from PIL import Image, ImageChops
+    assert ext.EnableExtension('capture@local')
+    wait(400)
+    home = Path.home()
+
+    def capture():
+        (home/'capture').touch()
+        for _ in range(100):
+            wait(50)
+            if (home/'ready').exists():
+                (home/'ready').unlink()
+                return Image.open(home/'frame.png').convert('RGB')
+        raise TimeoutError('capture probe')
+
+    button.set_child(None)
+    button.set_cursor_from_name('default')
+    wait(300)
+    for theme_name in ('Adwaita', 'Adwaita-dark'):
+        Gtk.Settings.get_default().set_property('gtk-theme-name', theme_name)
+        events.clear()
+        wait(500)
+        before = capture()
+        mouse.NotifyPointerButton(272, True)
+        wait(1100)
+        down = capture()
+        mouse.NotifyPointerButton(272, False)
+        wait(800)
+        after = capture()
+        # Compare against a blank patch of the same button in each state.
+        def bounds(frame):
+            area = frame.crop((470, 342, 546, 418))
+            bg = Image.new('RGB', area.size, area.getpixel((0, 0)))
+            return ImageChops.difference(area, bg).convert('L').point(
+                lambda v: 255 if v > 18 else 0).getbbox()
+
+        boxes = [bounds(f) for f in (before, down, after)]
+        print('Native bounds:', boxes)
+        for name, frame in zip(('before','down','after'), (before, down, after)):
+            frame.crop((470,342,546,418)).save(Path('dist') / (theme_name+'-'+name+'.png'))
+        a, b, c = boxes
+        assert a and b and a == c and b[3]-b[1] < a[3]-a[1]
+        assert abs(a[0]-b[0]) <= 1 and abs(a[1]-b[1]) <= 1
+        pixels = iter(down.crop((470, 342, 546, 418)).tobytes())
+        pink = sum(r > g + 48 and b > g + 15 for r, g, b in zip(pixels, pixels, pixels))
+        assert pink > 30, pink
+        assert events.count(('click', 1)) == 1
+    assert ext.DisableExtension('capture@local')
+    report = Path('dist') / 'native-events.json'
+    report.write_text(json.dumps(run(False)))
+    mouse.Stop()
+    print('PASS: native shrink and recovery, repeatable GTK events')
+    raise SystemExit
+
+if os.environ.get('BASELINE'):
+    assert json.dumps(run(False)) == Path('dist/native-events.json').read_text()
+    print('PASS: native and stock widget events match')
+    mouse.Stop()
+    raise SystemExit
+
 assert run(False) == run(True)
 mouse.NotifyPointerButton(272, True)
 for cursor in json.loads(Path('theme/source/states.json').read_text()):

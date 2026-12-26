@@ -27,3 +27,8 @@ bash tests/wayland.sh
 ```
 
 脚本创建临时 HOME、独立 D-Bus、keyfile 设置和无头 Wayland 显示器。只对临时扩展副本添加计数。测试比较 GTK 控件收到的事件，分别报告动画触发次数和长按时的纹理变化频率。该频率不代表实体显示器刷新率。请勿直接运行内部的 widgets.py。
+
+## 原生点击缩放和 Windows 版本
+
+- [Ubuntu 主会话原生缩放与回退](linux/README.md) 通过 Mutter 绘制原生指针，解决 GNOME 扩展叠层被遮挡的问题。和旧扩展择一使用。
+- [Windows 完整主题与独立点击程序](windows/README.md) 复用同一份造型和热点，生成 CUR、ANI、INF 与可单独退出的 OsuPulse.exe。

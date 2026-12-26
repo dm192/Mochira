@@ -3,3 +3,4 @@
 /Osu-Outline-busy.gif
 __pycache__/
 *.pyc
+/dist/
