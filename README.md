@@ -1,34 +1,26 @@
-# Osu Outline Complete
+![Mochira](assets/branding/banner.svg)
 
-osu!lazer 风格的 Linux 指针主题，以及单独的 GNOME 50 点击动画扩展。
+[English](docs/en/README.md) · [简体中文](docs/zh-CN/README.md) · [繁體中文](docs/zh-TW/README.md) · [日本語](docs/ja/README.md) · [한국어](docs/ko/README.md)
 
-- `theme/`：49 种状态、117 个兼容别名、12 档尺寸。原版菜单指针素材与归属见 [ATTRIBUTION](theme/ATTRIBUTION.txt)，图形源、热点和构建代码见 [主题 README](theme/README.md)。
-- `extension/osu-click@local/`：GNOME 50 独立扩展。按住左键或右键时，粉色叠层向热点收缩，松开最后一个键后回弹。系统指针始终保留原有轮廓和焦点。
-- [交接笔记](docs/handoff.md)：现场复现、证据、验收要求。
+**Independent community project. No affiliation with, authorization, sponsorship or endorsement by osu!, ppy Pty Ltd or their teams.** Names and marks belong to their owners.
 
-## 构建主题
+Mochira brings an outlined pointer and 48 companion states to Linux and Windows. The waiting cursors animate at about 60 frames per second. Click feedback is optional and separate from the theme.
 
-准备 Python 3、Pillow、Inkscape（也可用 PyGObject、librsvg 和 Pycairo）、libXcursor 和 DejaVu Sans，然后运行：
+## Choose a [release download](https://github.com/dm192/Osu-Outline-Complete/releases)
 
-```sh
-python3 theme/source/build.py
-```
+| Platform | Files | What to expect |
+| --- | --- | --- |
+| Windows x64 | Setup.exe or Portable.zip | 17 scheme roles and an optional tray app for visual feedback |
+| Linux | Linux-Xcursor.tar.gz | 12 sizes from 16 to 96 px, usable independently |
+| Ubuntu 26.04 amd64 GNOME Wayland | Matching .deb and Tools.tar.gz | Native cursor scaling on the exact tested Mutter and Shell versions only |
+| Developers | Matching Source.tar.xz | Patched Mutter source and build instructions |
 
-生成物在 `theme/cursors/`，预览在仓库根目录。构建不安装主题，也不修改 GNOME 设置。仓库未包含个人配置、桌面日志或生成的指针二进制。
+Read the localized guide above before installing. More Linux backends are welcome. macOS is on hold because the maintainer has no Mac to test on.
 
-忙碌与等待动画每圈 48 帧，周期 792 ms。实际显示速度取决于应用和合成器。透明状态保持不可见。
+## Rights and contributions
 
-## 隔离回归
+By Malsa (dm192) and contributors, with OpenAI ChatGPT (Codex) assistance. See [credits](CREDITS.md), [changes](CHANGELOG.md) and [contribution guidelines](CONTRIBUTING.md).
 
-构建后在具备 GNOME Shell 50、GTK4、Python GI、dbus-python 和 dbus-run-session 的环境中运行：
+[License map](LICENSE) · [Upstream notices](NOTICE) · [Malsora License 1.0](licenses/Malsora-1.0/en.md)
 
-```sh
-bash tests/wayland.sh
-```
-
-脚本创建临时 HOME、独立 D-Bus、keyfile 设置和无头 Wayland 显示器。只对临时扩展副本添加计数。测试比较 GTK 控件收到的事件，分别报告动画触发次数和长按时的纹理变化频率。该频率不代表实体显示器刷新率。请勿直接运行内部的 widgets.py。
-
-## 原生点击缩放和 Windows 版本
-
-- [Ubuntu 主会话原生缩放与回退](linux/README.md) 通过 Mutter 绘制原生指针，解决 GNOME 扩展叠层被遮挡的问题。和旧扩展择一使用。
-- [Windows 完整主题与独立点击程序](windows/README.md) 复用同一份造型和热点，生成 CUR、ANI、INF 与可单独退出的 OsuPulse.exe。
+Independent code is source-available under Malsora. Free sharing and internal business use are allowed. Selling the code or charging for core functionality requires separate permission. Original art uses CC BY-NC-SA 4.0, the adapted ppy menu sprite CC BY-NC 4.0, original documentation CC BY-SA 4.0 and Mutter patches GPL-2.0-or-later. Check each component before redistributing.

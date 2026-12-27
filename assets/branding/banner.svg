@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 186">
+ <rect width="840" height="186" rx="25" fill="#241a30"/>
+ <path d="M-4 151 Q97 188 125 82 T276 69" fill="none" stroke="#ff6aab" stroke-width="4" stroke-dasharray="4 10"/>
+ <path d="M0 0 82 41 40 48 17 81Z" transform="translate(163 48)" fill="#ff67a4" stroke="white" stroke-width="7" stroke-linejoin="round"/>
+ <circle cx="224" cy="121" r="11" fill="#ff8fbb"/>
+ <text x="310" y="121" font-family="DejaVu Sans, sans-serif" font-size="84" font-weight="bold" fill="white" letter-spacing="-4">Mochira</text>
+ <circle cx="729" cy="69" r="9" fill="#ff75ab"/>
+</svg>

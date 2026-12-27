@@ -3,7 +3,9 @@
 import base64, ctypes, ctypes.util, io, json, math, os, pathlib, shutil, struct, subprocess, tempfile
 from PIL import Image, ImageDraw, ImageFont
 P = pathlib.Path(__file__).resolve().parent
-THEME = P.parent
+ROOT = P.parents[1]
+THEME = ROOT / "dist/Mochira"
+BUILD = ROOT / "build"
 SIZES = (16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 96)
 SCALE = 8
 C = SCALE * 24
@@ -39,7 +41,7 @@ def badge(d):
 def svgimg(im,x,y,w,h):
     tmp=io.BytesIO(); im.save(tmp,format='PNG')
     return f'<image x="{x}" y="{y}" width="{w}" height="{h}" href="data:image/png;base64,{base64.b64encode(tmp.getvalue()).decode()}"/>'
-osu = Image.open(P/'osu-menu-cursor.png').convert('RGBA')
+osu = Image.open(ROOT/'assets/upstream/osu-menu-cursor.png').convert('RGBA')
 osu = osu.crop(osu.getbbox())
 arrow = svgimg(osu, 1, 1, 22*osu.width/osu.height, 22)
 short_arrow = svgimg(osu, 1, 1, 17.5*osu.width/osu.height, 17.5)
@@ -186,7 +188,7 @@ def xcursor(frames,hot,dest):
                 data.extend(bytes(((b*a+127)//255,(g*a+127)//255,(r*a+127)//255,a)))
     dest.write_bytes(b'Xcur'+packed(16,0x10000,len(SIZES)*len(frames))+table+data)
 
-def render(atlas=P/"cursor-atlas.svg"):
+def render(atlas=BUILD/"cursor-atlas.svg"):
     entries=[(key,el) for key,(_,frames,_) in shapes.items() for el in frames]
     cols=10; rows=math.ceil(len(entries)/cols)
     parts=[f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{cols*C}" height="{rows*C}" viewBox="0 0 {cols*24} {rows*24}">']
@@ -263,7 +265,7 @@ def draw_preview(images):
         return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans'+('-Bold' if b else '')+'.ttf',sz)
     d.rounded_rectangle((43,39,72,44),3,fill='#fa8cc3')
     d.text((84,34),'CURSOR STUDIES   /   FULL SET',font=font(13,True),fill='#f4a6ce')
-    d.text((40,59),'Osu Outline',font=font(49,True),fill='#f9f5ff')
+    d.text((40,59),'Mochira',font=font(49,True),fill='#f9f5ff')
     d.text((43,123),f'{len(shapes)} states   /   80 px dark preview + 24 px light proof',font=font(16),fill='#c7b9d4')
     d.text((1317,125),'LINUX  ·  XCURSOR',anchor='ra',font=font(13,True),fill='#bcaad0')
     gridw=150; gap=11
@@ -285,8 +287,8 @@ def draw_preview(images):
                 d.text((x+139,yy+110),'ANIM',anchor='ra',font=font(9,True),fill='#fa9acb')
     d.line((43,Y+1,1318,Y+1),fill='#3f3449')
     d.text((43,Y+15),'OSU!LAZER MENU ARROW + ORIGINAL OUTLINE STATES   /   16–96 PX',font=font(12),fill='#bcaad0')
-    d.text((1318,Y+15),'V1.0',anchor='ra',font=font(12,True),fill='#f4a6ce')
-    im.save(THEME.parent/'Osu-Outline-Complete-preview.png',optimize=True)
+    d.text((1318,Y+15),'MOCHIRA',anchor='ra',font=font(12,True),fill='#f4a6ce')
+    im.save(THEME.parent/'Mochira-preview.png',optimize=True)
     # Isolated four-up animated proof at 4x.
     gif=[]
     # GIF viewers often clamp 10 ms delays. Sample every second frame.
@@ -300,16 +302,20 @@ def draw_preview(images):
             frame.paste(icon,(x+19,29),icon)
             g.text((x+66,146),'WORKING' if key=='progress' else 'WAIT',anchor='mm',font=font(11,True),fill='#d8c8e1' if j<2 else '#5d4a6c')
         gif.append(frame)
-    gif[0].save(THEME.parent/'Osu-Outline-busy.gif',save_all=True,append_images=gif[1:],duration=delays(10, len(gif)),loop=0,optimize=True)
+    gif[0].save(THEME.parent/'Mochira-busy.gif',save_all=True,append_images=gif[1:],duration=delays(10, len(gif)),loop=0,optimize=True)
 
 if __name__=='__main__':
-    dest=THEME/'cursors'; dest.mkdir(exist_ok=True)
+    BUILD.mkdir(exist_ok=True)
+    if THEME.exists(): shutil.rmtree(THEME)
+    dest=THEME/'cursors'
+    dest.mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(ROOT/'theme/index.theme', THEME/'index.theme')
     im=render()
     for key,(label,_,hot) in shapes.items(): xcursor(im[key],hot,dest/key)
     for alias,key in alias_to.items():
         p=dest/alias
         if not p.is_symlink(): p.symlink_to(key)
         else: assert os.readlink(p)==key
-    (P/'aliases.json').write_text(json.dumps(alias_to,ensure_ascii=False,indent=2)+'\n')
-    (P/'states.json').write_text(json.dumps({k:{'title':v[0],'hotspot_at_24px':v[2],'frames':len(v[1])} for k,v in shapes.items()},indent=2)+'\n')
+    (BUILD/'aliases.json').write_text(json.dumps(alias_to,ensure_ascii=False,indent=2)+'\n')
+    (BUILD/'states.json').write_text(json.dumps({k:{'title':v[0],'hotspot_at_24px':v[2],'frames':len(v[1])} for k,v in shapes.items()},indent=2)+'\n')
     validate(im,dest); draw_preview(im)

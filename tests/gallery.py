@@ -6,8 +6,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-theme = Path(__file__).resolve().parents[1] / 'theme'
-states = json.loads((theme / 'source/states.json').read_text())
+theme = Path(__file__).resolve().parents[1] / 'dist/Mochira'
+states = json.loads((theme.parents[1] / 'build/states.json').read_text())
 assert len(states) == 49
 sizes = (16, 24, 48, 96)
 sheet = Image.new('RGB', (700, len(states) * 100), '#231f2b')
