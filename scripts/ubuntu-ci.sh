@@ -4,8 +4,9 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 cd /work
 cp -a /checkout/. .
-# Use the runner's CA bundle until ca-certificates is installed from the snapshot.
-install -Dm644 /runner-ca.crt /etc/ssl/certs/ca-certificates.crt
+# Bootstrap only trust roots. Python and its runtime libraries must come from the snapshot.
+apt-get update --error-on=any
+apt-get install -y --no-install-recommends ca-certificates
 . /etc/os-release
 cat > /etc/apt/sources.list.d/ubuntu.sources <<SOURCES
 Types: deb deb-src
@@ -22,7 +23,7 @@ Pin: origin "snapshot.ubuntu.com"
 Pin-Priority: 1001
 PINS
 apt-get update --error-on=any
-apt-get install -y --allow-downgrades --no-install-recommends python3 ca-certificates
+apt-get install -y --allow-downgrades --no-install-recommends python3
 read -r snapshot abi mutter shell < <(python3 - "$TARGET" <<'PY'
 import json, pathlib, sys
 t = json.loads(next(pathlib.Path('platforms/linux/compositors').glob('*/targets/'+sys.argv[1]+'.json')).read_text())

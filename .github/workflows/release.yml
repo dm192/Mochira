@@ -138,7 +138,6 @@ jobs:
           [[ "$SNAPSHOT" =~ ^[0-9]{8}T[0-9]{6}Z$ ]]
           docker run --rm --workdir /work -e TARGET -e VERSION -e SNAPSHOT \
             -v "$PWD/runner/scripts/ubuntu-ci.sh:/build.sh:ro" \
-            -v /etc/ssl/certs/ca-certificates.crt:/runner-ca.crt:ro \
             -v "$PWD/source:/checkout:ro" -v "$RUNNER_TEMP/out:/output" \
             "ubuntu:$UBUNTU" bash /build.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
