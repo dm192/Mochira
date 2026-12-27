@@ -4,26 +4,34 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 cd /work
 cp -a /checkout/. .
-apt-get update
-apt-get install -y --no-install-recommends python3 ca-certificates
+# Use the runner's CA bundle until ca-certificates is installed from the snapshot.
+install -Dm644 /runner-ca.crt /etc/ssl/certs/ca-certificates.crt
+. /etc/os-release
+cat > /etc/apt/sources.list.d/ubuntu.sources <<SOURCES
+Types: deb deb-src
+URIs: https://snapshot.ubuntu.com/ubuntu/$SNAPSHOT/
+Suites: $VERSION_CODENAME $VERSION_CODENAME-updates $VERSION_CODENAME-security
+Components: main universe restricted multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+Check-Valid-Until: no
+SOURCES
+# The floating base image may already have newer runtime libraries.
+cat > /etc/apt/preferences.d/snapshot <<'PINS'
+Package: *
+Pin: origin "snapshot.ubuntu.com"
+Pin-Priority: 1001
+PINS
+apt-get update --error-on=any
+apt-get install -y --allow-downgrades --no-install-recommends python3 ca-certificates
 read -r snapshot abi mutter shell < <(python3 - "$TARGET" <<'PY'
 import json, pathlib, sys
 t = json.loads(next(pathlib.Path('platforms/linux/compositors').glob('*/targets/'+sys.argv[1]+'.json')).read_text())
 print(t['snapshot'],t['abi'],t['requires'][f"libmutter-{t['abi']}-0"],t['requires']['gnome-shell'])
 PY
 )
-. /etc/os-release
-cat > /etc/apt/sources.list.d/ubuntu.sources <<SOURCES
-Types: deb deb-src
-URIs: https://snapshot.ubuntu.com/ubuntu/$snapshot/
-Suites: $VERSION_CODENAME $VERSION_CODENAME-updates $VERSION_CODENAME-security
-Components: main universe restricted multiverse
-Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-Check-Valid-Until: no
-SOURCES
-apt-get update --error-on=any
-apt-get build-dep -y --no-install-recommends "mutter=$mutter"
-apt-get install -y --no-install-recommends build-essential meson ninja-build curl dpkg-dev patch patchelf \
+test "$snapshot" = "$SNAPSHOT"
+apt-get build-dep -y --allow-downgrades --no-install-recommends "mutter=$mutter"
+apt-get install -y --allow-downgrades --no-install-recommends build-essential meson ninja-build curl dpkg-dev patch patchelf \
     "libmutter-$abi-0=$mutter" "gnome-shell=$shell" dbus-daemon python3-dbus python3-gi-cairo \
     gir1.2-gtk-4.0 gir1.2-rsvg-2.0 python3-pil fonts-dejavu-core libxcursor1 libgl1-mesa-dri \
     adwaita-icon-theme gsettings-desktop-schemas xkb-data gnome-session-bin

@@ -1,5 +1,15 @@
 name: Build Mochira release
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag to rebuild
+        required: true
+        type: string
+      upload:
+        description: Upload missing assets after all checks pass
+        type: boolean
+        default: false
   release:
     types: [published]
 
@@ -8,21 +18,45 @@ permissions:
 
 jobs:
   validate:
-    if: "!github.event.release.prerelease && !github.event.release.draft"
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.prerelease && !github.event.release.draft)
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.meta.outputs.sha }}
+      tag: ${{ steps.meta.outputs.tag }}
+      id: ${{ steps.meta.outputs.id }}
       matrix: ${{ steps.release.outputs.matrix }}
     steps:
+      - id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          EVENT_ID: ${{ github.event.release.id }}
+        run: |
+          [[ "$TAG" =~ ^v?[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG")
+          jq -e '.draft == false and .prerelease == false' <<< "$release"
+          id=$(jq -r .id <<< "$release")
+          title=$(jq -r .name <<< "$release")
+          test "$title" = "${TAG#v}"
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+          if [[ -n "$EVENT_ID" ]]; then
+            test "$EVENT_ID" = "$id"
+            test "$sha" = "$GITHUB_SHA"
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "title=$title" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          ref: ${{ github.sha }}
+          ref: ${{ steps.meta.outputs.sha }}
       - run: python3 scripts/check.py
       - id: release
         env:
-          TITLE: ${{ github.event.release.name }}
-          TAG: ${{ github.event.release.tag_name }}
+          TITLE: ${{ steps.meta.outputs.title }}
+          TAG: ${{ steps.meta.outputs.tag }}
         run: python3 scripts/release.py >> "$GITHUB_OUTPUT"
 
   theme:
@@ -32,7 +66,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          ref: ${{ github.sha }}
+          ref: ${{ needs.validate.outputs.sha }}
       - run: |
           sudo apt-get update
           sudo apt-get install -y python3-pil python3-gi-cairo gir1.2-rsvg-2.0 libxcursor1 fonts-dejavu-core
@@ -51,7 +85,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          ref: ${{ github.sha }}
+          ref: ${{ needs.validate.outputs.sha }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.13'
@@ -86,16 +120,27 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          ref: ${{ needs.validate.outputs.sha }}
+          path: source
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
           ref: ${{ github.sha }}
+          path: runner
+          sparse-checkout: scripts
       - env:
           TARGET: ${{ matrix.target }}
           VERSION: ${{ needs.validate.outputs.version }}
           UBUNTU: ${{ matrix.release }}
         run: |
           mkdir "$RUNNER_TEMP/out"
-          docker run --rm --workdir /work -e TARGET -e VERSION \
-            -v "$PWD:/checkout:ro" -v "$RUNNER_TEMP/out:/output" \
-            "ubuntu:$UBUNTU" bash /checkout/scripts/ubuntu-ci.sh
+          export SNAPSHOT=$(jq -er .snapshot source/platforms/linux/compositors/*/targets/"$TARGET.json")
+          [[ "$SNAPSHOT" =~ ^[0-9]{8}T[0-9]{6}Z$ ]]
+          docker run --rm --workdir /work -e TARGET -e VERSION -e SNAPSHOT \
+            -v "$PWD/runner/scripts/ubuntu-ci.sh:/build.sh:ro" \
+            -v /etc/ssl/certs/ca-certificates.crt:/runner-ca.crt:ro \
+            -v "$PWD/source:/checkout:ro" -v "$RUNNER_TEMP/out:/output" \
+            "ubuntu:$UBUNTU" bash /build.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ matrix.target }}
@@ -103,6 +148,7 @@ jobs:
           if-no-files-found: error
 
   publish:
+    if: github.event_name == 'release' || inputs.upload
     needs: [validate, theme, windows, linux]
     runs-on: ubuntu-latest
     permissions:
@@ -115,10 +161,12 @@ jobs:
       - working-directory: packages
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ needs.validate.outputs.tag }}
           VERSION: ${{ needs.validate.outputs.version }}
-          RELEASE_ID: ${{ github.event.release.id }}
+          RELEASE_ID: ${{ needs.validate.outputs.id }}
+          RELEASE_SHA: ${{ needs.validate.outputs.sha }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)" = "$RELEASE_ID"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$RELEASE_SHA"
           sha256sum Mochira-"$VERSION"-* > SHA256SUMS
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" Mochira-"$VERSION"-* SHA256SUMS --clobber
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" Mochira-"$VERSION"-* SHA256SUMS
