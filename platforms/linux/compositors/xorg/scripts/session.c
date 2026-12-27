@@ -1,0 +1,39 @@
+/* This unmapped selection owner scopes feedback to an opted-in Xorg login. */
+#include <X11/Xlib.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(int argc, char **argv)
+{
+    const char *type = getenv("XDG_SESSION_TYPE");
+    if (!type || strcmp(type, "x11"))
+        return 1;
+    Display *display = XOpenDisplay(NULL);
+    if (!display || XInternAtom(display, "_MOCHIRA_XORG_V1", True) == None)
+        return 1;
+    Atom selection = XInternAtom(display, "_MOCHIRA_XORG_FEEDBACK", False);
+    Window current = XGetSelectionOwner(display, selection);
+    if (argc == 2 && !strcmp(argv[1], "--check"))
+        return current == None;
+    if (argc == 2 && !strcmp(argv[1], "--stop")) {
+        XSetSelectionOwner(display, selection, None, CurrentTime);
+        XSync(display, False);
+        return 0;
+    }
+    if (argc != 1 || current != None)
+        return 1;
+    Window owner = XCreateSimpleWindow(display, DefaultRootWindow(display),
+                                       0, 0, 1, 1, 0, 0, 0);
+    XSetSelectionOwner(display, selection, owner, CurrentTime);
+    if (XGetSelectionOwner(display, selection) != owner)
+        return 1;
+    for (;;) {
+        XEvent event;
+        XNextEvent(display, &event);
+        if (event.type == SelectionClear)
+            break;
+    }
+    XCloseDisplay(display);
+    return 0;
+}

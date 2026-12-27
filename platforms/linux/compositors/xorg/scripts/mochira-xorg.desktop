@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Mochira Xorg
+TryExec=/usr/lib/mochira-xorg/session
+Exec=/usr/lib/mochira-xorg/session
+NoDisplay=true

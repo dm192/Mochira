@@ -16,9 +16,38 @@ Setup은 현재 사용자용입니다. 구성표 적용과 로그인 시 시작�
 
 Xcursor를 `~/.local/share/icons/`에 풀고 바탕 화면 설정에서 Mochira를 선택합니다. 삭제 전 다른 테마로 바꾸십시오. 이전 모양을 기억하는 앱은 다시 시작하십시오. 이전 GNOME 확장은 필요 없습니다.
 
+Ubuntu 24.04에서는 GNOME Tweaks의 모양 → 커서에서 Mochira를 선택합니다. Kubuntu 24.04(Plasma 5.27)와 26.04(Plasma 6)에서는 시스템 설정에서 커서를 검색하고 Mochira를 선택한 뒤 적용합니다.
+
+### X11 · Xorg (실험적)
+
+Xorg 패치는 왼쪽이나 오른쪽 버튼을 누르면 커서를 축소하고 드래그 중에 유지하며 마지막 버튼을 놓으면 복원합니다. X11 세션이 있는 테스트 기기에서만 사용하세요. XWayland 앱은 Mutter 또는 KWin을 사용합니다.
+
+| amd64 | xserver-xorg-core | |
+| --- | --- | --- |
+| Ubuntu / Kubuntu 24.04 | `2:21.1.12-1ubuntu1.9` | GDM / SDDM |
+| Kubuntu 26.04 | `2:21.1.22-1ubuntu1.3` | SDDM |
+
+릴리스에서 제외됩니다. 해당 Xorg 대상을 로컬에서 빌드하고 .deb가 있는 디렉터리에 Tools를 풉니다. 설치 시 sudo로 시스템 로그인 관리자 설정을 변경하며 현재 사용자에게만 효과를 켭니다. 로그인 관리자에 맞는 명령 하나만 실행하세요.
+
+- SDDM — `bash install.sh sddm`
+- GDM — `bash install.sh gdm`
+
+재부팅 후 X11을 선택하고 `bash verify.sh`를 실행하세요. 복구하려면 같은 계정으로 이 디렉터리에서 `bash rollback.sh`를 실행하고 재부팅하세요. TTY에서도 가능합니다. Xorg를 다운그레이드하지 마세요.
+
+### KDE Plasma Wayland · KWin
+
+표의 패키지 버전과 정확히 일치할 때만 사용하세요. KWin 설치, 확인 및 복구 명령은 아래 Mutter와 같습니다. 대상별로 별도 디렉터리를 사용하세요. KWin은 소프트웨어 커서와 전용 일반 권한 실행 파일을 사용합니다. 앱이 직접 그리거나 버퍼를 읽을 수 없는 커서에는 효과가 없을 수 있습니다. 시스템 업데이트 후 다시 로그인하세요. 확인에 실패하면 TTY에서 복구한 후 세션과 패키지 버전을 확인하세요. 다운그레이드하지 마세요.
+
+| Wayland | amd64 | deb |
+| --- | --- | --- |
+| Kubuntu 24.04 | Plasma 5.27 | kwin-wayland · kwin-common `4:5.27.11-0ubuntu3` |
+| Kubuntu 26.04 | Plasma 6 | kwin-wayland · libkwin6 `4:6.6.7-0ubuntu0.1` |
+
 ### GNOME Wayland · Mutter
 
 누르면 작아지고 드래그 중 유지되며 놓으면 돌아오는 기능은 아래 버전과 정확히 일치해야 합니다. Tools를 새 폴더에 풀고 해당 deb를 install.sh 옆에 둡니다. 일반 사용자로 실행하며 패키지 작업만 sudo를 요청합니다. 직접 다시 로그인한 뒤 확인하십시오. 같은 폴더에서 TTY로도 복구할 수 있으며 다시 로그인하면 적용됩니다. 버전이 다르면 다음 로그인부터 기본 라이브러리를 사용합니다. 강제로 다운그레이드하지 마십시오.
+
+Ubuntu 24.04 amd64 · libmutter-14-0 `46.2-1ubuntu0.24.04.18` · gnome-shell `46.0-0ubuntu6~24.04.18`
 
 Ubuntu 26.04 amd64 · libmutter-18-0 `50.1-0ubuntu2.6` · gnome-shell `50.1-0ubuntu1.5`
 
@@ -50,7 +79,7 @@ python3 scripts/build.py linux --target auto --version 1.2.3
 - Art — CC BY-NC-SA 4.0
 - ppy/osu-resources — CC BY-NC 4.0
 - Docs — CC BY-SA 4.0
-- Mutter — GPL-2.0-or-later
+- Mutter / KWin — GPL-2.0-or-later
 
 ### 저작권 양식
 

@@ -1,0 +1,42 @@
+{
+  "distribution": "ubuntu",
+  "release": "26.04",
+  "arch": "amd64",
+  "snapshot": "20261219T140000Z",
+  "name": "Xorg-Ubuntu-26.04-21.1.22-1ubuntu1.3-amd64",
+  "source": "https://archive.ubuntu.com/ubuntu/pool/main/x/xorg-server",
+  "sha256": {
+    "xorg-server_21.1.22-1ubuntu1.3.dsc": "5021be1f1709543cd82c3e52d3d1902422690182a2caa6d41cf05e4ed43fa7a1",
+    "xorg-server_21.1.22.orig.tar.gz": "f8e4f677b313642d9e175b7c69a8aa5453b85636166407232e8b55870c700fa0",
+    "xorg-server_21.1.22.orig.tar.gz.asc": "169ccdded7c810c21945362ce1f6e66cfb4e21f923c6960718e9df107cad915f",
+    "xorg-server_21.1.22-1ubuntu1.3.diff.gz": "b6d2ac7374b1ef0a11831734472a548cddd840b39f30aec6079eacaef44071c2"
+  },
+  "patches": "21.1.22/ubuntu/21.1.22-1ubuntu1.3",
+  "build_dep": "xorg-server",
+  "package": "deb",
+  "experimental": true,
+  "scripts": [
+    "install.sh",
+    "verify.sh",
+    "rollback.sh"
+  ],
+  "requires": {
+    "xserver-xorg-core": "2:21.1.22-1ubuntu1.3"
+  },
+  "options": [
+    "-Dxorg=true",
+    "-Dxcsecurity=true",
+    "-Dlibunwind=true",
+    "-Dsecure-rpc=false",
+    "-Dxvfb=true",
+    "-Dxnest=false",
+    "-Dxephyr=false",
+    "-Dmodule_dir=/usr/lib/xorg/modules",
+    "-Dxkb_output_dir=/var/lib/xkb",
+    "-Dsystemd_logind=true",
+    "-Ddocs=false",
+    "-Ddevel-docs=false",
+    "-Dsuid_wrapper=false",
+    "-Dbuildtype=release"
+  ]
+}

@@ -1,5 +1,7 @@
 # Unreleased
 
+- Ubuntu 24.04 Mutter 46 and Kubuntu 24.04 / 26.04 KWin Wayland recipes, with XWayland application checks.
+- Experimental Ubuntu Xorg patches for native X11 press, drag and release feedback, with SDDM and GDM activation and rollback.
 - Mochira branding, Malsora licensing and five languages.
 - Tray controls, per-user installer and portable Windows package.
 - Versioned compositor recipes and independent native click regression.

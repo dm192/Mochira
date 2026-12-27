@@ -13,8 +13,10 @@ Exceptions take precedence over that default:
   separable contributions. No new restriction is imposed on upstream works.
 * Original documentation: CC BY-SA 4.0, excluding marks, artwork, code,
   legal instruments and third-party material.
-* Mutter patches, patched Mutter and derived upstream code: GPL-2.0-or-later.
+* Mutter and KWin patches, patched compositors and derived upstream code: GPL-2.0-or-later.
   Preserve the notices in the corresponding source and distribution copyright file.
+* Xorg patches follow the applicable upstream X server file licenses.
+  Keep upstream notices and the distribution copyright file with the server.
 * Third-party components retain their own terms. See licenses/third-party.
 * Permission to reproduce the Malsora license itself is in its section 18.
 

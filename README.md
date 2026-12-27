@@ -12,10 +12,11 @@ Mochira brings an outlined pointer and 48 companion states to Linux and Windows.
 | --- | --- | --- |
 | Windows x64 | Setup.exe or Portable.zip | 17 scheme roles and an optional tray app for visual feedback |
 | Linux | Linux-Xcursor.tar.gz | 12 sizes from 16 to 96 px, usable independently |
-| Ubuntu 26.04 amd64 GNOME Wayland | Matching .deb and Tools.tar.gz | Native cursor scaling on the exact tested Mutter and Shell versions only |
-| Developers | Matching Source.tar.xz | Patched Mutter source and build instructions |
+| Ubuntu 24.04 / 26.04 amd64 GNOME Wayland | Matching .deb and Tools.tar.gz | Native cursor scaling on the exact tested Mutter and Shell versions only |
+| Kubuntu 24.04 / 26.04 amd64 Plasma Wayland | Matching KWin .deb and Tools.tar.gz | Native press, hold and release on the listed KWin versions |
+| Developers | Matching Source.tar.xz | Patched compositor source and build instructions |
 
-Read the localized guide above before installing. More Linux backends are welcome. macOS is on hold because the maintainer has no Mac to test on.
+Read the localized guide above before installing. Native X11 feedback is [experimental](platforms/linux/compositors/xorg/README.md) and excluded from releases. XWayland applications use the Wayland backend. macOS is on hold because the maintainer has no Mac to test on.
 
 ## Rights and contributions
 
@@ -23,4 +24,4 @@ By Malsa (dm192) and contributors, with OpenAI ChatGPT (Codex) assistance. See [
 
 [License map](LICENSE) · [Upstream notices](NOTICE) · [Malsora License 1.0](licenses/Malsora-1.0/en.md)
 
-Independent code is source-available under Malsora. Free sharing and internal business use are allowed. Selling the code or charging for core functionality requires separate permission. Original art uses CC BY-NC-SA 4.0, the adapted ppy menu sprite CC BY-NC 4.0, original documentation CC BY-SA 4.0 and Mutter patches GPL-2.0-or-later. Check each component before redistributing.
+Independent code is source-available under Malsora. Free sharing and internal business use are allowed. Selling the code or charging for core functionality requires separate permission. Original art uses CC BY-NC-SA 4.0, the adapted ppy menu sprite CC BY-NC 4.0, original documentation CC BY-SA 4.0 and Mutter / KWin patches GPL-2.0-or-later. Check each component before redistributing.

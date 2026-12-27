@@ -110,7 +110,15 @@ def run():
     popup.set_child(Gtk.Button(label='Action'))
     menu.set_popover(popup)
     other.set_child(menu)
-    mouse.NotifyPointerMotionRelative(5., 5.)
+    # GTK 4.14 needs a fresh crossing after the replacement widget is allocated.
+    for _ in range(40):
+        if menu.get_mapped() and menu.get_width() > 0:
+            break
+        wait(50)
+    assert menu.get_width() > 0
+    mouse.NotifyPointerMotionRelative(200., 0.)
+    wait(150)
+    mouse.NotifyPointerMotionRelative(-195., 5.)
     wait(250)
     click()
     wait(300)

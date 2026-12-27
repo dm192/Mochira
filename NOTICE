@@ -8,10 +8,13 @@ CC BY-NC 4.0 https://creativecommons.org/licenses/by-nc/4.0/
 Changes: cropped padding, scaled, assigned hotspots, added badges and
 converted to desktop formats. Preserve attribution, links and change notices.
 
+X.Org Server patches modify pointer feedback and sprite rendering. Preserve
+upstream file notices and the packaged Ubuntu copyright file.
+
 Other original designs: Malsa and contributors, CC BY-NC-SA 4.0
 https://creativecommons.org/licenses/by-nc-sa/4.0/
 Original documentation: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
-Mutter patches: modified cursor rendering, Git history and upstream copyright
+Mutter and KWin patches: modified cursor rendering, Git history and upstream copyright
 notices preserved. GPL-2.0-or-later https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 Obtain the matching -Source.tar.xz beside the binary on the same Release.
 Malsora applies only to independent software. See LICENSE for exceptions.

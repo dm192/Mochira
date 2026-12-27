@@ -1,0 +1,15 @@
+#!/bin/sh
+# Called by SDDM, or mounted over /usr/bin/Xorg only in GDM's namespace.
+# Preserve Ubuntu's stock wrapper policy. Never grant extra privileges.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+dir=/usr/lib/mochira-xorg
+if [ -x /usr/lib/xorg/Xorg.wrap ]; then
+    exec /usr/lib/xorg/Xorg.wrap "$@"
+fi
+if [ -x "$dir/Xorg" ] && [ -r "$dir/version" ] &&
+   [ "$(dpkg-query -W -f='${db:Status-Status} ${Version}' xserver-xorg-core 2>/dev/null)" = "installed $(cat "$dir/version")" ] &&
+   (cd "$dir" && sha256sum --check --status Xorg.sha256); then
+    exec "$dir/Xorg" "$@"
+fi
+exec /usr/lib/xorg/Xorg "$@"

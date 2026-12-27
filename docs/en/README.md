@@ -16,9 +16,38 @@ Run Setup for your account. Applying the scheme and starting at sign-in are opti
 
 Extract the Xcursor archive under `~/.local/share/icons/` and choose Mochira in desktop settings. To remove it, select another theme first. Restart applications that cache cursors. The retired GNOME extension is unnecessary.
 
+On Ubuntu 24.04, select Mochira in GNOME Tweaks under Appearance → Cursor. On Kubuntu 24.04 (Plasma 5.27) and 26.04 (Plasma 6), open System Settings, search for Cursors, select Mochira and apply.
+
+### X11 · Xorg (Experimental)
+
+The Xorg patch shrinks the cursor on left or right press, holds during a drag and restores it after the last release. Use only on a test machine with an existing X11 session. XWayland uses Mutter or KWin.
+
+| amd64 | xserver-xorg-core | |
+| --- | --- | --- |
+| Ubuntu / Kubuntu 24.04 | `2:21.1.12-1ubuntu1.9` | GDM / SDDM |
+| Kubuntu 26.04 | `2:21.1.22-1ubuntu1.3` | SDDM |
+
+Build the matching Xorg target locally. It is excluded from releases. Extract Tools beside the .deb. The installer changes the system login manager with sudo and enables feedback for your account. Choose one command for your manager.
+
+- SDDM — `bash install.sh sddm`
+- GDM — `bash install.sh gdm`
+
+Reboot, select X11 and run `bash verify.sh`. To undo, run `bash rollback.sh` as the same user from this directory, even from a TTY, then reboot. Never downgrade Xorg.
+
+### KDE Plasma Wayland · KWin
+
+Use only the exact package versions below. The commands in the Mutter section also apply to matching KWin tools. Keep each target in a separate directory. KWin uses software cursor rendering and a private unprivileged executable. Client-drawn cursors and unmappable buffers may lack feedback. After a system upgrade, log in again. If verification fails, roll back from a TTY and check your session and package versions. Never downgrade.
+
+| Wayland | amd64 | deb |
+| --- | --- | --- |
+| Kubuntu 24.04 | Plasma 5.27 | kwin-wayland · kwin-common `4:5.27.11-0ubuntu3` |
+| Kubuntu 26.04 | Plasma 6 | kwin-wayland · libkwin6 `4:6.6.7-0ubuntu0.1` |
+
 ### GNOME Wayland · Mutter
 
 Native press, hold, drag and release scaling requires the exact versions below. Extract Tools in a new folder and put its matching deb beside install.sh. Run as the desktop user. Only package management prompts for sudo. Sign out manually and back in before verification. Roll back from the same directory, even from a TTY, then sign in again. A version mismatch falls back to stock on the next login. Do not downgrade to force compatibility.
+
+Ubuntu 24.04 amd64 · libmutter-14-0 `46.2-1ubuntu0.24.04.18` · gnome-shell `46.0-0ubuntu6~24.04.18`
 
 Ubuntu 26.04 amd64 · libmutter-18-0 `50.1-0ubuntu2.6` · gnome-shell `50.1-0ubuntu1.5`
 
@@ -50,7 +79,7 @@ Independent code permits internal business use and free modified binaries withou
 - Art — CC BY-NC-SA 4.0
 - ppy/osu-resources — CC BY-NC 4.0
 - Docs — CC BY-SA 4.0
-- Mutter — GPL-2.0-or-later
+- Mutter / KWin — GPL-2.0-or-later
 
 ### Copyright template
 

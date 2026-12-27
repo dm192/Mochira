@@ -1,0 +1,44 @@
+name: Linux compositor checks
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  targets:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check.py
+      - id: matrix
+        run: python3 scripts/release.py --test-matrix >> "$GITHUB_OUTPUT"
+        env:
+          TITLE: 0.0.0
+          TAG: v0.0.0
+  build:
+    needs: targets
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Build, test widget delivery and inspect packages
+        env:
+          TARGET: ${{ matrix.target }}
+          UBUNTU: ${{ matrix.release }}
+          VERSION: 0.0.0
+        run: |
+          mkdir "$RUNNER_TEMP/out"
+          export SNAPSHOT=$(jq -er .snapshot platforms/linux/compositors/*/targets/"$TARGET.json")
+          [[ "$SNAPSHOT" =~ ^[0-9]{8}T[0-9]{6}Z$ ]]
+          docker run --rm --workdir /work -e TARGET -e VERSION -e SNAPSHOT \
+            -v "$PWD:/checkout:ro" -v "$RUNNER_TEMP/out:/output" \
+            "ubuntu:$UBUNTU" bash /checkout/scripts/ubuntu-ci.sh

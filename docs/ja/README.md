@@ -16,9 +16,38 @@ Setup は現在のユーザー用です。配色の適用とサインイン時�
 
 Xcursor を `~/.local/share/icons/` に展開しデスクトップ設定で Mochira を選びます。削除前に他のテーマに戻してください。表示が古ければアプリを再起動します。旧 GNOME 拡張は不要です。
 
+Ubuntu 24.04 では GNOME Tweaks の「外観 → カーソル」で Mochira を選択します。Kubuntu 24.04（Plasma 5.27）と 26.04（Plasma 6）ではシステム設定で「カーソル」を検索し、Mochira を選んで適用します。
+
+### X11 · Xorg (実験的)
+
+Xorg パッチで左右いずれかのボタンを押すとカーソルが縮小し、ドラッグ中も維持され、両方を離すと戻ります。既存の X11 セッションがあるテスト機でのみ使用してください。XWayland には Mutter または KWin を使用します。
+
+| amd64 | xserver-xorg-core | |
+| --- | --- | --- |
+| Ubuntu / Kubuntu 24.04 | `2:21.1.12-1ubuntu1.9` | GDM / SDDM |
+| Kubuntu 26.04 | `2:21.1.22-1ubuntu1.3` | SDDM |
+
+リリース対象外です。対応する Xorg をローカルでビルドし、.deb と同じ場所に Tools を展開します。sudo でシステムのログインマネージャー設定を変更し、現在のユーザーだけに効果を有効化します。該当するコマンドを一つ選びます。
+
+- SDDM — `bash install.sh sddm`
+- GDM — `bash install.sh gdm`
+
+再起動後に X11 を選択し、`bash verify.sh` を実行します。元に戻すには同じユーザーでこのディレクトリから `bash rollback.sh` を実行して再起動します。TTY でも操作できます。Xorg をダウングレードしないでください。
+
+### KDE Plasma Wayland · KWin
+
+表のバージョンと完全に一致する場合のみ使用してください。KWin の導入、確認、復旧コマンドは下記の Mutter と共通です。対象ごとに別のディレクトリを使用してください。KWin ではソフトウェアカーソルと専用の非特権実行ファイルを使用します。アプリ独自のカーソルや読み取れないバッファには効果が出ない場合があります。更新後は再ログインし、確認に失敗した場合は TTY から復旧してセッションとパッケージを確認してください。ダウングレードは避けてください。
+
+| Wayland | amd64 | deb |
+| --- | --- | --- |
+| Kubuntu 24.04 | Plasma 5.27 | kwin-wayland · kwin-common `4:5.27.11-0ubuntu3` |
+| Kubuntu 26.04 | Plasma 6 | kwin-wayland · libkwin6 `4:6.6.7-0ubuntu0.1` |
+
 ### GNOME Wayland · Mutter
 
 押すと縮み、ドラッグ中も保持し、離すと戻る機能は以下の厳密な版のみ対応します。Tools を新しい場所に展開し対応する deb を install.sh と同じ場所に置きます。一般ユーザーで実行しパッケージ操作のみ sudo を使います。手動で再ログインして検証します。同じ場所で TTY からも復旧でき、再ログインで反映されます。版が異なると次回は標準ライブラリを使います。ダウングレードは避けてください。
+
+Ubuntu 24.04 amd64 · libmutter-14-0 `46.2-1ubuntu0.24.04.18` · gnome-shell `46.0-0ubuntu6~24.04.18`
 
 Ubuntu 26.04 amd64 · libmutter-18-0 `50.1-0ubuntu2.6` · gnome-shell `50.1-0ubuntu1.5`
 
@@ -50,7 +79,7 @@ python3 scripts/build.py linux --target auto --version 1.2.3
 - Art — CC BY-NC-SA 4.0
 - ppy/osu-resources — CC BY-NC 4.0
 - Docs — CC BY-SA 4.0
-- Mutter — GPL-2.0-or-later
+- Mutter / KWin — GPL-2.0-or-later
 
 ### 著作権表示例
 

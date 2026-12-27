@@ -24,34 +24,63 @@ Pin-Priority: 1001
 PINS
 apt-get update --error-on=any
 apt-get install -y --allow-downgrades --no-install-recommends python3
-read -r snapshot abi mutter shell < <(python3 - "$TARGET" <<'PY'
+read -r snapshot backend source abi library session < <(python3 - "$TARGET" <<'END'
 import json, pathlib, sys
-t = json.loads(next(pathlib.Path('platforms/linux/compositors').glob('*/targets/'+sys.argv[1]+'.json')).read_text())
-print(t['snapshot'],t['abi'],t['requires'][f"libmutter-{t['abi']}-0"],t['requires']['gnome-shell'])
-PY
+path = next(pathlib.Path('platforms/linux/compositors').glob('*/targets/'+sys.argv[1]+'.json'))
+t = json.loads(path.read_text())
+kind = path.parents[1].name
+if kind == 'xorg':
+    lib = session = 'xserver-xorg-core'
+elif kind == 'kwin':
+    lib = 'kwin-common' if t['abi'] == 5 else 'libkwin6'
+    session = 'kwin-wayland'
+else:
+    lib = f"libmutter-{t['abi']}-0"
+    session = 'gnome-shell'
+print(t['snapshot'],kind,t['build_dep'],t.get('abi',0),t['requires'][lib],t['requires'][session])
+END
 )
 test "$snapshot" = "$SNAPSHOT"
-apt-get build-dep -y --allow-downgrades --no-install-recommends "mutter=$mutter"
-apt-get install -y --allow-downgrades --no-install-recommends build-essential meson ninja-build curl dpkg-dev patch patchelf \
-    "libmutter-$abi-0=$mutter" "gnome-shell=$shell" dbus-daemon python3-dbus python3-gi-cairo \
-    gir1.2-gtk-4.0 gir1.2-rsvg-2.0 python3-pil fonts-dejavu-core libxcursor1 libgl1-mesa-dri \
-    adwaita-icon-theme gsettings-desktop-schemas xkb-data gnome-session-bin evolution-data-server python3-dbusmock \
-    nautilus gnome-calculator
-# A minimal image otherwise has no installed Dash favorites to measure.
-test -f /usr/share/applications/org.gnome.Nautilus.desktop
-# Headless Shell uses the system bus in addition to the private test session bus.
-# This daemon lives entirely inside the disposable container.
+apt-get build-dep -y --allow-downgrades --no-install-recommends "$source=$library"
+apt-get install -y --allow-downgrades --no-install-recommends build-essential ninja-build curl dpkg-dev patch patchelf \
+    dbus-daemon python3-gi-cairo gir1.2-gtk-4.0 gir1.2-rsvg-2.0 python3-pil fonts-dejavu-core libxcursor1 libgl1-mesa-dri x11-utils xwayland
+if [[ "$backend" == xorg ]]; then
+    case "$VERSION_CODENAME" in
+        noble) qt=python3-pyqt5 ;;
+        resolute) qt=python3-pyqt6 ;;
+        *) exit 2 ;;
+    esac
+    apt-get install -y --allow-downgrades --no-install-recommends "xserver-xorg-core=$library" \
+        meson libunwind-dev libx11-dev xserver-xorg-video-dummy xvfb xauth xdotool openbox "$qt"
+    install -m644 tests/xorg-dummy.conf /etc/X11/mochira-dummy.conf
+elif [[ "$backend" == kwin ]]; then
+    case "$abi" in
+        5) packages=("kwin-common=$library" python3-pyqt5 qtwayland5) ;;
+        6) packages=("libkwin6=$library" python3-pyqt6 qt6-wayland) ;;
+        *) exit 1 ;;
+    esac
+    apt-get install -y --allow-downgrades --no-install-recommends "kwin-wayland=$session" "${packages[@]}" \
+        cmake xvfb xauth xdotool
+else
+    apt-get install -y --allow-downgrades --no-install-recommends meson "libmutter-$abi-0=$library" \
+        "gnome-shell=$session" python3-dbus adwaita-icon-theme gsettings-desktop-schemas xkb-data \
+        gnome-session-bin evolution-data-server python3-dbusmock nautilus gnome-calculator
+    test -f /usr/share/applications/org.gnome.Nautilus.desktop
+fi
 install -d /run/dbus
 dbus-uuidgen --ensure
 dbus-daemon --system --fork --nopidfile
 useradd -m builder
-# There is no systemd PID 1 in Docker. Give Shell a login session without
-# mounting host sockets. Mutter, Wayland, GTK and the click tests stay real.
-python3 -m dbusmock --system -t logind -l /tmp/logind.log &
-gdbus wait --system --timeout 10 org.freedesktop.login1
-gdbus call --system -d org.freedesktop.login1 -o /org/freedesktop/login1 \
-    -m org.freedesktop.DBus.Mock.AddSession c1 seat0 "$(id -u builder)" builder true
+if [[ "$backend" == mutter ]]; then
+    # There is no systemd PID 1 in Docker. Give Shell a login session without
+    # mounting host sockets. Mutter, Wayland, GTK and the click tests stay real.
+    python3 -m dbusmock --system -t logind -l /tmp/logind.log &
+    gdbus wait --system --timeout 10 org.freedesktop.login1
+    gdbus call --system -d org.freedesktop.login1 -o /org/freedesktop/login1 \
+        -m org.freedesktop.DBus.Mock.AddSession c1 seat0 "$(id -u builder)" builder true
+fi
 chown -R builder /work
 runuser -u builder -- python3 scripts/build.py linux --target "$TARGET" --version "$VERSION"
 runuser -u builder -- python3 scripts/check_packages.py "$VERSION" "$TARGET"
+if [[ "$backend" == xorg ]]; then bash tests/xorg-package.sh; fi
 cp dist/releases/* /output/

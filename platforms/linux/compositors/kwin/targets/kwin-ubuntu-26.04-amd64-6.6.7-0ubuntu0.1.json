@@ -1,0 +1,32 @@
+{
+  "distribution": "ubuntu",
+  "release": "26.04",
+  "arch": "amd64",
+  "snapshot": "20261219T140000Z",
+  "abi": 6,
+  "name": "KWin-Ubuntu-26.04-6.6.7-0ubuntu0.1-amd64",
+  "source": "https://archive.ubuntu.com/ubuntu/pool/universe/k/kwin",
+  "sha256": {
+    "kwin_6.6.7-0ubuntu0.1.dsc": "9cdfac3f0b3dd5de75f39902b21b41824ea08ef782a15e22c3d6233634de19e8",
+    "kwin_6.6.7.orig.tar.xz": "7a395f043d299cd0c6fe985f9dbdcd02eadb2f3d4281aed3acf1c1c5297c355f",
+    "kwin_6.6.7-0ubuntu0.1.debian.tar.xz": "93d6451fbbb970586f8cd879cf71dabc9e43c549ddd645f410f70ab76d5fd896"
+  },
+  "patches": "6.6.7/ubuntu/6.6.7-0ubuntu0.1",
+  "build_dep": "kwin",
+  "package": "deb",
+  "scripts": [
+    "install.sh",
+    "session.sh",
+    "verify.sh",
+    "rollback.sh"
+  ],
+  "requires": {
+    "kwin-wayland": "4:6.6.7-0ubuntu0.1",
+    "libkwin6": "4:6.6.7-0ubuntu0.1"
+  },
+  "unit": "plasma-kwin_wayland.service",
+  "options": [
+    "-DBUILD_TESTING=OFF",
+    "-DQTWAYLANDSCANNER_KDE_EXECUTABLE=/usr/lib/qt6/libexec/qtwaylandscanner"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "distribution": "ubuntu",
+  "release": "24.04",
+  "arch": "amd64",
+  "snapshot": "20261219T140000Z",
+  "abi": 14,
+  "name": "Mutter-Ubuntu-24.04-46.2-1ubuntu0.24.04.18-amd64",
+  "source": "https://archive.ubuntu.com/ubuntu/pool/main/m/mutter",
+  "sha256": {
+    "mutter_46.2-1ubuntu0.24.04.18.dsc": "2a0565e69ca3bb46c71e11706b772b409a14176a86b138d2df79e55956b09c8f",
+    "mutter_46.2.orig.tar.xz": "009baa77f8362612caa2e18c338a1b3c8aad3b5fe2964c2fef7824d321228983",
+    "mutter_46.2-1ubuntu0.24.04.18.debian.tar.xz": "ce9d9e5c90edff03dc858a92b8da0227d90548393f726a085420acc6acd7bbb3"
+  },
+  "patches": "46.2/ubuntu/46.2-1ubuntu0.24.04.18",
+  "build_dep": "mutter",
+  "package": "deb",
+  "scripts": [
+    "install.sh",
+    "session.sh",
+    "verify.sh",
+    "rollback.sh"
+  ],
+  "requires": {
+    "libmutter-14-0": "46.2-1ubuntu0.24.04.18",
+    "gnome-shell": "46.0-0ubuntu6~24.04.18"
+  },
+  "stock_sha256": "74d7b16081a4129fcaf44a9f08e779ba3b4c4e0869db3b73f652bc3fe07345d4",
+  "unit": "org.gnome.Shell@wayland.service",
+  "options": [
+    "-Dtests=false",
+    "-Dintrospection=false",
+    "-Ddocs=false",
+    "-Degl_device=true",
+    "-Dremote_desktop=true",
+    "-Dwayland_eglstream=true",
+    "-Dbuildtype=release"
+  ]
+}

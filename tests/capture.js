@@ -10,6 +10,11 @@ export default class Capture extends Extension {
             GLib.get_home_dir() !== GLib.getenv('XDG_RUNTIME_DIR'))
             return;
         const home = Gio.File.new_for_path(GLib.get_home_dir());
+        if (GLib.getenv('XCLIENT') === 'x11') {
+            const display = GLib.getenv('DISPLAY');
+            const authority = GLib.getenv('XAUTHORITY') ?? '';
+            GLib.file_set_contents(home.get_child('x11').get_path(), `${display}\n${authority}\n`);
+        }
         const request = home.get_child('capture');
         this.timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
             if (request.query_exists(null)) {

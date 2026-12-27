@@ -6,7 +6,9 @@ import re
 import subprocess
 import sys
 
-from build import BACKENDS, ROOT, targets, version
+from unittest.mock import patch
+
+from build import BACKENDS, ROOT, session_matches, targets, version
 
 os.chdir(ROOT)
 langs = {'en', 'zh-CN', 'zh-TW', 'ja', 'ko'}
@@ -21,6 +23,7 @@ for tag in langs:
     guide = Path(f'docs/{tag}/README.md').read_text(encoding='utf8')
     for token in ('osu!', 'ppy Pty Ltd', 'macOS', 'Malsora', 'GPL-2.0-or-later',
                   'CC BY-NC-SA 4.0', 'CC BY-NC 4.0', 'CC BY-SA 4.0', 'Codex',
+                  'Kubuntu 24.04', 'Plasma 5.27', 'Plasma 6', 'KWin', 'X11', 'Xorg', 'install.sh sddm', 'install.sh gdm', 'XWayland',
                   'verify.sh', 'rollback.sh', 'scripts/check.py', f'{tag}.md'):
         assert token in guide, (tag,token)
     assert 'ppy Pty Ltd' in messages['notice']
@@ -44,10 +47,32 @@ for bad in ['v1.2.3','01.0.0','0.1','1.2.3-rc','65536.1.1','1.0.0\n']:
     except ValueError:
         continue
     raise AssertionError(bad)
+for session, desktop, expected in [
+    ('wayland', 'ubuntu:GNOME', ['mutter']),
+    ('wayland', 'KDE', ['kwin']),
+    ('wayland', 'sway', []),
+    ('x11', 'KDE', ['xorg']),
+    ('x11', 'ubuntu:GNOME', ['xorg']),
+    ('', '', ['mutter', 'kwin', 'xorg']),
+]:
+    with patch.dict(os.environ, XDG_SESSION_TYPE=session, XDG_CURRENT_DESKTOP=desktop):
+        assert [kind for kind in ('mutter', 'kwin', 'xorg') if session_matches(kind)] == expected
+
 assert targets() and len(targets()) == len(list(BACKENDS.glob('*/targets/*.json')))
 for key, path in targets().items():
     t = json.loads(path.read_text())
     backend = path.parents[1]
+    assert t['build_dep'] == ('xorg-server' if backend.name == 'xorg' else backend.name)
+    if backend.name == 'xorg':
+        assert t['experimental'] and list(t['requires']) == ['xserver-xorg-core']
+        assert {'-Dxcsecurity=true', '-Dsuid_wrapper=false'} <= set(t['options'])
+        assert t['requires']['xserver-xorg-core'].split(':')[-1] == Path(t['patches']).name
+        for script in ('manage', 'launch', *t['scripts']):
+            subprocess.check_call(['sh' if script == 'launch' else 'bash', '-n', backend/'scripts'/script])
+    if backend.name == 'kwin':
+        lib = {5: 'kwin-common', 6: 'libkwin6'}[t['abi']]
+        assert t['requires'][lib] == t['requires']['kwin-wayland']
+        assert t['unit'] == 'plasma-kwin_wayland.service'
     assert re.fullmatch('[a-z0-9.-]+', key)
     assert re.fullmatch('[0-9]{8}T[0-9]{6}Z',t['snapshot'])
     assert all(re.fullmatch('[0-9a-f]{64}',d) for d in t['sha256'].values())
@@ -58,4 +83,13 @@ for key, path in targets().items():
     assert not list(backend.rglob('meson.build'))
 assert subprocess.run([sys.executable,'scripts/build.py','linux','--target','unsupported'],
                       capture_output=True).stderr.startswith(b'No unique exact match')
+for include_experimental in (False, True):
+    args = ['--test-matrix'] if include_experimental else []
+    output = subprocess.check_output([sys.executable, 'scripts/release.py', *args],
+                                     env=dict(os.environ, TITLE='1.2.3', TAG='v1.2.3'), text=True)
+    matrix = json.loads(output.split('matrix=')[1])['include']
+    assert {row['target'] for row in matrix} == {
+        key for key, path in targets().items()
+        if include_experimental or not json.loads(path.read_text()).get('experimental')
+    }
 print('PASS: five languages, notices, links, versions and compositor recipes')

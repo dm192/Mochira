@@ -47,10 +47,17 @@ for key, path in targets().items():
     deb = artifact(name+'.deb')
     with tarfile.open(artifact(name+'-Tools.tar.gz')) as tar:
         check(tar.getnames())
+        if path.parents[1].name == 'xorg':
+            assert tar.extractfile('./native/Xorg').read(4) == b'\x7fELF'
+            for script in ('install.sh', 'verify.sh', 'rollback.sh', 'target.env'):
+                assert tar.getmember('./'+script).size
         expected = hashlib.sha256(deb.read_bytes()).hexdigest()+'  '+deb.name
         assert tar.extractfile('./tested.sha256').read().decode().strip() == expected
     with tarfile.open(artifact(name+'-Source.tar.xz')) as tar:
         check(tar.getnames())
-        assert 'mutter/src/backends/meta-cursor-renderer.c' in tar.getnames()
+        marker = {'xorg': 'xorg/mi/mipointer.c',
+                  'kwin': 'kwin/src/scene/cursoritem.cpp',
+                  'mutter': 'mutter/src/backends/meta-cursor-renderer.c'}
+        assert marker[path.parents[1].name] in tar.getnames()
         assert str(path.relative_to(ROOT)) in tar.getnames()
 print('PASS: packaged notices, versions and required artifacts')

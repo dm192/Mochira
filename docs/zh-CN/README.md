@@ -16,9 +16,38 @@
 
 把 Xcursor 包解压到 `~/.local/share/icons/`，在桌面设置中选择 Mochira。移除前先换回其他主题。对缓存指针的应用请重启。旧 GNOME 扩展已停用，无需安装。
 
+Ubuntu 24.04 可在 GNOME 优化工具的“外观 → 光标”中选择 Mochira。Kubuntu 24.04（Plasma 5.27）和 26.04（Plasma 6）请在系统设置中搜索“光标”，选择 Mochira 并应用。
+
+### X11 · Xorg (实验性)
+
+Xorg 补丁让光标在按下左键或右键时缩小，拖动时保持，最后一个键松开后恢复。仅在已有 X11 会话的测试机上使用。XWayland 应用沿用 Mutter 或 KWin。
+
+| amd64 | xserver-xorg-core | |
+| --- | --- | --- |
+| Ubuntu / Kubuntu 24.04 | `2:21.1.12-1ubuntu1.9` | GDM / SDDM |
+| Kubuntu 26.04 | `2:21.1.22-1ubuntu1.3` | SDDM |
+
+此目标暂不发布。请在本地构建匹配的 Xorg 目标，将 Tools 解压到 .deb 所在目录。安装脚本通过 sudo 修改系统登录管理器配置，仅为当前用户启用反馈。按登录管理器二选一。
+
+- SDDM — `bash install.sh sddm`
+- GDM — `bash install.sh gdm`
+
+重启后选择 X11，运行 `bash verify.sh`。回滚时用同一用户在此目录运行 `bash rollback.sh`，然后重启。无法图形登录时可从 TTY 操作。请勿降级 Xorg。
+
+### KDE Plasma Wayland · KWin
+
+仅使用下表中的精确版本。KWin 工具与下方 Mutter 的安装、验证和回滚命令相同，各目标请分目录存放。KWin 采用软件光标和独立的普通权限可执行文件。应用自绘或无法读取缓冲区的指针可能没有反馈。系统更新后请重新登录，验证失败可在 TTY 回滚并检查会话和软件包版本。请勿降级。
+
+| Wayland | amd64 | deb |
+| --- | --- | --- |
+| Kubuntu 24.04 | Plasma 5.27 | kwin-wayland · kwin-common `4:5.27.11-0ubuntu3` |
+| Kubuntu 26.04 | Plasma 6 | kwin-wayland · libkwin6 `4:6.6.7-0ubuntu0.1` |
+
 ### GNOME Wayland · Mutter
 
 按下缩小、长按拖动保持、松开恢复仅支持下列精确版本。将 Tools 解压到新目录，把配套 deb 放在 install.sh 旁。以桌面用户运行，仅包管理步骤请求 sudo。手动注销再登录后验证。回滚也在此目录执行，可从 TTY 操作，之后重新登录。版本不匹配时下次登录回到系统库。请勿为兼容而降级。
+
+Ubuntu 24.04 amd64 · libmutter-14-0 `46.2-1ubuntu0.24.04.18` · gnome-shell `46.0-0ubuntu6~24.04.18`
 
 Ubuntu 26.04 amd64 · libmutter-18-0 `50.1-0ubuntu2.6` · gnome-shell `50.1-0ubuntu1.5`
 
@@ -50,7 +79,7 @@ python3 scripts/build.py linux --target auto --version 1.2.3
 - Art — CC BY-NC-SA 4.0
 - ppy/osu-resources — CC BY-NC 4.0
 - Docs — CC BY-SA 4.0
-- Mutter — GPL-2.0-or-later
+- Mutter / KWin — GPL-2.0-or-later
 
 ### 版权模板
 

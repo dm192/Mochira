@@ -1,0 +1,127 @@
+--- a/src/scene/cursoritem.h
++++ b/src/scene/cursoritem.h
+@@ -7,6 +7,8 @@
+ #pragma once
+ 
+ #include "scene/item.h"
++#include <QElapsedTimer>
++#include <QTimer>
+ 
+ namespace KWin
+ {
+@@ -27,6 +29,14 @@
+ 
+ private:
+     void refresh();
++    void animate();
++    QTimer m_frame;
++    QElapsedTimer m_clock;
++    unsigned m_buttons = 0;
++    qreal m_scale = 1;
++    qreal m_tint = 0;
++    qreal m_fromScale = 1;
++    qreal m_fromTint = 0;
+     void setSurface(SurfaceInterface *surface, const QPointF &hotspot);
+     void setImage(const QImage &image, const QPointF &hotspot);
+ 
+--- a/src/scene/cursoritem.cpp
++++ b/src/scene/cursoritem.cpp
+@@ -6,6 +6,12 @@
+ 
+ #include "scene/cursoritem.h"
+ #include "cursor.h"
++#include "input.h"
++#include <QPainter>
++#include <cmath>
++#include <linux/input-event-codes.h>
++#include "core/graphicsbufferview.h"
++#include "wayland/surface.h"
+ #include "cursorsource.h"
+ #include "effect/effect.h"
+ #include "scene/imageitem.h"
+@@ -21,6 +27,37 @@
+ {
+     refresh();
+     connect(Cursors::self(), &Cursors::currentCursorChanged, this, &CursorItem::refresh);
++    if (qEnvironmentVariableIsSet("MOCHIRA_KWIN") && input()) {
++        m_frame.setTimerType(Qt::PreciseTimer);
++        connect(&m_frame, &QTimer::timeout, this, &CursorItem::animate);
++        connect(input(), &InputRedirection::pointerButtonStateChanged, this, [this](uint32_t button, PointerButtonState state) {
++            if (button != BTN_LEFT && button != BTN_RIGHT) {
++                return;
++            }
++            const unsigned bit = button == BTN_LEFT ? 1 : 2;
++            const bool held = m_buttons != 0;
++            m_buttons = state == PointerButtonState::Pressed ? m_buttons | bit : m_buttons & ~bit;
++            if (held != (m_buttons != 0)) {
++                m_fromScale = m_scale;
++                m_fromTint = m_tint;
++                m_clock.start();
++                m_frame.start(16);
++            }
++        });
++    }
++}
++
++void CursorItem::animate()
++{
++    const qreal t = qMin(1.0, m_clock.elapsed() / (m_buttons ? 800.0 : 500.0));
++    const qreal fade = std::pow(1 - t, 5);
++    const qreal spring = t == 1 ? 0 : std::exp2(-10 * t) * std::cos(20.944 * t);
++    m_scale = m_buttons ? 0.90 + (m_fromScale - 0.90) * fade : 1 + (m_fromScale - 1) * spring;
++    m_tint = (m_buttons ? 1 - fade : 0) + m_fromTint * fade;
++    if (t == 1) {
++        m_frame.stop();
++    }
++    refresh();
+ }
+ 
+ CursorItem::~CursorItem()
+@@ -30,6 +67,47 @@
+ void CursorItem::refresh()
+ {
+     const CursorSource *source = Cursors::self()->currentCursor()->source();
++    // Paint from the original frame each time. Never modify a client buffer.
++    if (source && m_tint > 0) {
++        QImage image;
++        if (auto shape = qobject_cast<const ShapeCursorSource *>(source)) {
++            image = shape->image();
++        } else if (auto cursor = qobject_cast<const SurfaceCursorSource *>(source)) {
++            auto surface = cursor->surface();
++            auto buffer = surface ? surface->buffer() : nullptr;
++            if (buffer && buffer->shmAttributes() && surface->size().width() > 0) {
++                GraphicsBufferView view(buffer);
++                if (!view.isNull()) {
++                    image = view.image()->copy();
++                    image.setDevicePixelRatio(image.width() / surface->size().width());
++                }
++            }
++        }
++        if (!image.isNull()) {
++            image = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
++            for (int y = 0; y < image.height(); ++y) {
++                auto row = reinterpret_cast<QRgb *>(image.scanLine(y));
++                for (int x = 0; x < image.width(); ++x) {
++                    const QRgb p = row[x];
++                    const int a = qAlpha(p);
++                    row[x] = qRgba(qRound(qRed(p) + m_tint * (0.68 * a - 0.68 * qRed(p))),
++                                   qRound(qGreen(p) + m_tint * (0.03 * a - 0.61 * qGreen(p))),
++                                   qRound(qBlue(p) + m_tint * (0.26 * a - 0.54 * qBlue(p))), a);
++                }
++            }
++            QImage frame(image.size(), image.format());
++            frame.setDevicePixelRatio(image.devicePixelRatio());
++            frame.fill(Qt::transparent);
++            QPainter painter(&frame);
++            painter.setRenderHint(QPainter::SmoothPixmapTransform);
++            painter.translate(source->hotspot());
++            painter.scale(m_scale, m_scale);
++            painter.drawImage(-source->hotspot(), image);
++            painter.end();
++            setImage(frame, source->hotspot());
++            return;
++        }
++    }
+     if (auto surfaceSource = qobject_cast<const SurfaceCursorSource *>(source)) {
+         setSurface(surfaceSource->surface(), surfaceSource->hotspot());
+     } else if (auto shapeSource = qobject_cast<const ShapeCursorSource *>(source)) {

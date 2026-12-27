@@ -1,0 +1,57 @@
+#!/bin/bash
+# Run only from the root-owned installation.
+set -euo pipefail
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+cd /usr/lib/mochira-xorg
+[[ $EUID == 0 ]] || exit 1
+sddm=/etc/sddm.conf.d/80-mochira.conf
+gdm=/etc/systemd/system/gdm.service.d/80-mochira.conf
+state=/var/lib/mochira-xorg/manager
+reload() {
+    if [[ -d /run/systemd/system ]]; then systemctl daemon-reload; fi
+}
+case ${1:-} in
+    disable)
+        [[ -f $state ]] || exit 0
+        manager=$(cat "$state")
+        [[ $manager == gdm || $manager == sddm ]] || exit 1
+        path=${!manager}
+        if [[ -e $path || -L $path ]]; then
+            [[ ! -L $path ]] && cmp "$manager.conf" "$path" ||
+                { echo "Refusing to remove modified $path"; exit 1; }
+            unlink "$path"
+        fi
+        unlink "$state"
+        reload
+        exit ;;
+    sddm|gdm) manager=$1 ;;
+    *) exit 2 ;;
+esac
+[[ ! -e $state && ! -e $sddm && ! -L $sddm && ! -e $gdm && ! -L $gdm ]] || { echo 'Existing override. Inspect or roll back first.'; exit 1; }
+[[ ! -x /usr/lib/xorg/Xorg.wrap ]] || { echo 'Legacy Xorg.wrap is unsupported.'; exit 1; }
+[[ $(dpkg-query -W -f='${db:Status-Status} ${Version}' xserver-xorg-core) == "installed $(cat version)" ]]
+sha256sum -c Xorg.sha256
+if [[ $manager == sddm ]]; then
+    if grep -Eiq '^[[:space:]]*ServerPath[[:space:]]*=' /etc/sddm.conf /etc/sddm.conf.d/*.conf 2>/dev/null; then
+        echo 'Existing SDDM ServerPath. No changes made.'
+        exit 1
+    fi
+else
+    [[ -x /usr/libexec/gdm-x-session ]] && grep -aqF /usr/bin/Xorg /usr/libexec/gdm-x-session ||
+        { echo 'GDM has no compatible Xorg launcher.'; exit 1; }
+    if [[ -d /run/systemd/system ]] && systemctl cat gdm.service | grep -E '^(Bind(ReadOnly)?Paths|InaccessiblePaths)=' | grep -F /usr/bin/Xorg; then
+        echo 'Existing GDM mapping. No changes made.'
+        exit 1
+    fi
+fi
+path=${!manager}
+mkdir -p "$(dirname "$path")" "$(dirname "$state")"
+# Never overwrite a competing drop-in, even during concurrent activation.
+umask 022
+set -C
+echo "$manager" > "$state"
+if ! cat "$manager.conf" > "$path"; then
+    unlink "$state"
+    exit 1
+fi
+reload

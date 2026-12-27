@@ -1,0 +1,32 @@
+{
+  "distribution": "ubuntu",
+  "release": "24.04",
+  "arch": "amd64",
+  "snapshot": "20261219T140000Z",
+  "abi": 5,
+  "name": "KWin-Ubuntu-24.04-5.27.11-0ubuntu3-amd64",
+  "source": "https://archive.ubuntu.com/ubuntu/pool/universe/k/kwin",
+  "sha256": {
+    "kwin_5.27.11-0ubuntu3.dsc": "4a2315a524bd4a855266f7c3e612076940cd23573f6c9b3e34351b0d45a7792a",
+    "kwin_5.27.11.orig.tar.xz": "8902b23b29bd54cd26590fe04abfe58fe334a5bf9c0dfd1f7dc5aacc4191b56f",
+    "kwin_5.27.11-0ubuntu3.debian.tar.xz": "ad181ac6f598d037fc0d7a18b4ce7fbe201adb1263cbf41f498e589632885894"
+  },
+  "patches": "5.27.11/ubuntu/5.27.11-0ubuntu3",
+  "build_dep": "kwin",
+  "package": "deb",
+  "scripts": [
+    "install.sh",
+    "session.sh",
+    "verify.sh",
+    "rollback.sh"
+  ],
+  "requires": {
+    "kwin-wayland": "4:5.27.11-0ubuntu3",
+    "kwin-common": "4:5.27.11-0ubuntu3"
+  },
+  "unit": "plasma-kwin_wayland.service",
+  "options": [
+    "-DBUILD_TESTING=OFF",
+    "-DQTWAYLANDSCANNER_KDE_EXECUTABLE=/usr/lib/qt5/bin/qtwaylandscanner"
+  ]
+}

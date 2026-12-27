@@ -31,10 +31,21 @@ def matches(t):
     if sp.check_output(['dpkg','--print-architecture'], text=True).strip() != t['arch']:
         return False
     for package, expected in t['requires'].items():
-        installed = sp.run(['dpkg-query','-W','-f=${Version}',package], capture_output=True, text=True)
-        if installed.returncode or installed.stdout != expected:
+        installed = sp.run(['dpkg-query','-W','-f=${db:Status-Status} ${Version}',package], capture_output=True, text=True)
+        if installed.returncode or installed.stdout != 'installed ' + expected:
             return False
     return True
+
+
+def session_matches(backend):
+    session = os.getenv('XDG_SESSION_TYPE', '')
+    if session == 'x11':
+        return backend == 'xorg'
+    if backend == 'xorg':
+        return not session and not os.getenv('XDG_CURRENT_DESKTOP')
+    desktops = os.getenv('XDG_CURRENT_DESKTOP', '').lower().split(':')
+    candidates = {name for tag, name in [('gnome', 'mutter'), ('kde', 'kwin')] if tag in desktops}
+    return desktops == [''] or backend in candidates
 
 
 def main():
@@ -59,6 +70,7 @@ def main():
                       else ['bash','platforms/windows/build.sh'])
     else:
         found = [p for name,p in targets().items() if args.target in ('auto',name)
+                 and (args.target != "auto" or session_matches(p.parents[1].name))
                  and matches(json.loads(p.read_text()))]
         if len(found) != 1:
             sys.exit('No unique exact match. Inspect --list-targets and installed package versions.')

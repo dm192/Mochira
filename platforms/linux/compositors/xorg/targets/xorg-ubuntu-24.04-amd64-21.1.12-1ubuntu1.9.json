@@ -1,0 +1,42 @@
+{
+  "distribution": "ubuntu",
+  "release": "24.04",
+  "arch": "amd64",
+  "snapshot": "20261219T140000Z",
+  "name": "Xorg-Ubuntu-24.04-21.1.12-1ubuntu1.9-amd64",
+  "source": "https://archive.ubuntu.com/ubuntu/pool/main/x/xorg-server",
+  "sha256": {
+    "xorg-server_21.1.12-1ubuntu1.9.dsc": "59c9f6bec1b71aaf7ff78c3851bcf45724515de2af64f301828492648d9f1dd9",
+    "xorg-server_21.1.12.orig.tar.gz": "f76a5878b0e6d16415cf0cd24ffc21090845fef3bc4ada45e57ea86b6c8fb75b",
+    "xorg-server_21.1.12.orig.tar.gz.asc": "4dcd14c489665fcc8257f24b3ce88e711945c831fe4a9ca81087b915ddc057a0",
+    "xorg-server_21.1.12-1ubuntu1.9.diff.gz": "e26d3b15acfb6377ba0872e224bca73c297bd3e6a043c3ebb229ddeba61bc029"
+  },
+  "patches": "21.1.12/ubuntu/21.1.12-1ubuntu1.9",
+  "build_dep": "xorg-server",
+  "package": "deb",
+  "experimental": true,
+  "scripts": [
+    "install.sh",
+    "verify.sh",
+    "rollback.sh"
+  ],
+  "requires": {
+    "xserver-xorg-core": "2:21.1.12-1ubuntu1.9"
+  },
+  "options": [
+    "-Dxorg=true",
+    "-Dxcsecurity=true",
+    "-Dlibunwind=true",
+    "-Dsecure-rpc=false",
+    "-Dxvfb=true",
+    "-Dxnest=false",
+    "-Dxephyr=false",
+    "-Dmodule_dir=/usr/lib/xorg/modules",
+    "-Dxkb_output_dir=/var/lib/xkb",
+    "-Dsystemd_logind=true",
+    "-Ddocs=false",
+    "-Ddevel-docs=false",
+    "-Dsuid_wrapper=false",
+    "-Dbuildtype=release"
+  ]
+}

@@ -1,0 +1,305 @@
+--- a/mi/mipointer.h
++++ b/mi/mipointer.h
+@@ -109,6 +109,12 @@
+ extern _X_EXPORT void
+ miPointerUpdateSprite(DeviceIntPtr pDev);
+ 
++/* Private, visual-only Xorg feedback. */
++extern void miPulseButton(DeviceIntPtr dev);
++extern Bool miPulseActive(DeviceIntPtr dev);
++extern Bool miPulseRepaint(DeviceIntPtr dev);
++extern CARD32 *miPulsePixels(DeviceIntPtr dev, CursorPtr cursor);
++
+ /* Invalidate current sprite, forcing reload on next
+  * sprite setting (window crossing, grab action, etc)
+  */
+--- a/Xi/exevents.c
++++ b/Xi/exevents.c
+@@ -106,6 +106,7 @@
+ #include "eventstr.h"
+ #include "inpututils.h"
+ #include "mi.h"
++#include "mipointer.h"
+ 
+ #include <X11/extensions/XKBproto.h>
+ #include "xkbsrv.h"
+@@ -1850,6 +1851,9 @@
+         return;
+ 
+     b = device->button;
++    if (IsMaster(device) && b &&
++        (event->type == ET_ButtonPress || event->type == ET_ButtonRelease))
++        miPulseButton(device);
+ 
+     if (IsMaster(device) || IsFloating(device))
+         CheckMotion(event, device);
+--- a/mi/mipointer.c
++++ b/mi/mipointer.c
+@@ -64,6 +64,8 @@
+ #include   "inputstr.h"
+ #include   "inpututils.h"
+ #include   "eventstr.h"
++#include "selection.h"
++#include <math.h>
+ 
+ typedef struct {
+     ScreenPtr pScreen;          /* current screen */
+@@ -75,6 +77,10 @@
+     int x, y;                   /* hot spot location */
+     int devx, devy;             /* sprite position */
+     Bool generateEvent;         /* generate an event during warping? */
++    OsTimerPtr pulseTimer;
++    CARD32 pulseStart;
++    Bool held, repaint;
++    float shrink, tint, startShrink, startTint;
+ } miPointerRec, *miPointerPtr;
+ 
+ DevPrivateKeyRec miPointerScreenKeyRec;
+@@ -119,6 +125,7 @@
+ {
+     miPointerScreenPtr pScreenPriv;
+ 
++    MakeAtom("_MOCHIRA_XORG_V1", sizeof("_MOCHIRA_XORG_V1") - 1, TRUE);
+     if (!dixRegisterPrivateKey(&miPointerScreenKeyRec, PRIVATE_SCREEN, 0))
+         return FALSE;
+ 
+@@ -321,7 +328,7 @@
+ 
+     SetupScreen(pScreen);
+ 
+-    pPointer = malloc(sizeof(miPointerRec));
++    pPointer = calloc(1, sizeof(miPointerRec));
+     if (!pPointer)
+         return FALSE;
+ 
+@@ -363,7 +370,10 @@
+         return;
+ 
+     (*pScreenPriv->spriteFuncs->DeviceCursorCleanup) (pDev, pScreen);
+-    free(dixLookupPrivate(&pDev->devPrivates, miPointerPrivKey));
++    miPointerPtr pointer = dixLookupPrivate(&pDev->devPrivates, miPointerPrivKey);
++    if (pointer && pointer->pulseTimer)
++        TimerFree(pointer->pulseTimer);
++    free(pointer);
+     dixSetPrivate(&pDev->devPrivates, miPointerPrivKey, NULL);
+ }
+ 
+@@ -423,6 +433,140 @@
+     }
+ }
+ 
++/* A session client owns this selection. No configuration files are
++ * read by the server, and no client cursor or input event is modified. */
++static Bool
++pulseEnabled(void)
++{
++    const char name[] = "_MOCHIRA_XORG_FEEDBACK";
++    Atom atom = MakeAtom(name, sizeof(name) - 1, FALSE);
++    Selection *s;
++
++    for (s = CurrentSelections; atom && s; s = s->next)
++        if (s->selection == atom && s->pWin)
++            return TRUE;
++    return FALSE;
++}
++
++Bool
++miPulseActive(DeviceIntPtr dev)
++{
++    miPointerPtr p = MIPOINTER(dev);
++    return p && p->tint > 0;
++}
++
++Bool
++miPulseRepaint(DeviceIntPtr dev)
++{
++    miPointerPtr p = MIPOINTER(dev);
++    return p && p->repaint;
++}
++
++static void
++pulseSample(miPointerPtr p, CARD32 now)
++{
++    float t = (now - p->pulseStart) / (p->held ? 800.f : 500.f);
++    float fade = t >= 1 ? 0 : powf(1 - t, 5);
++    float spring = t >= 1 ? 0 : exp2f(-10 * t) * cosf(20.944f * t);
++
++    p->tint = (p->held ? 1 - fade : 0) + p->startTint * fade;
++    p->shrink = p->held ? 0.1f + (p->startShrink - 0.1f) * fade
++                        : p->startShrink * spring;
++}
++
++static CARD32
++pulseFrame(OsTimerPtr timer, CARD32 now, void *data)
++{
++    DeviceIntPtr dev = data;
++    miPointerPtr p = MIPOINTER(dev);
++
++    if (!p)
++        return 0;
++    if (!pulseEnabled()) {
++        p->held = FALSE;
++        p->shrink = p->tint = 0;
++    }
++    else {
++        if (p->held && p->tint == 1)
++            return 250;
++        pulseSample(p, now);
++    }
++    p->repaint = TRUE;
++    miPointerInvalidateSprite(dev);
++    miPointerUpdateSprite(dev);
++    p->repaint = FALSE;
++    return (p->held || p->tint > 0) ? 16 : 0;
++}
++
++void
++miPulseButton(DeviceIntPtr dev)
++{
++    miPointerPtr p = MIPOINTER(dev);
++    Bool held = !!(dev->button->state & (Button1Mask | Button3Mask));
++    CARD32 now;
++
++    if (!p || held == p->held || (held && !pulseEnabled()))
++        return;
++    now = GetTimeInMillis();
++    if (p->pulseTimer)
++        pulseSample(p, now);
++    p->startTint = p->tint;
++    p->startShrink = p->shrink;
++    p->held = held;
++    p->pulseStart = now;
++    p->pulseTimer = TimerSet(p->pulseTimer, 0, 1, pulseFrame, dev);
++    if (!p->pulseTimer) {
++        p->held = FALSE;
++        p->shrink = p->tint = 0;
++    }
++}
++
++/* Bilinear sampling in premultiplied ARGB around the original hotspot.
++ * Bound transient work even for unusually large client-created cursors. */
++CARD32 *
++miPulsePixels(DeviceIntPtr dev, CursorPtr cursor)
++{
++    miPointerPtr p = MIPOINTER(dev);
++    CursorBitsPtr b = cursor->bits;
++    int w = b->width, h = b->height;
++    CARD32 *frame;
++    float scale;
++
++    if (!p || p->tint <= 0 || !b->argb || w > 256 || h > 256 || !w || !h)
++        return NULL;
++    frame = calloc(w * h, sizeof(*frame));
++    if (!frame)
++        return NULL;
++    scale = 1 - p->shrink;
++    for (int y = 0; y < h; y++) {
++        float sy = (y - b->yhot) / scale + b->yhot;
++        int iy = floorf(sy);
++        for (int x = 0; x < w; x++) {
++            float sx = (x - b->xhot) / scale + b->xhot;
++            int ix = floorf(sx);
++            float channels[4] = {0};
++            for (int j = 0; j < 2; j++) {
++                for (int i = 0; i < 2; i++) {
++                    int u = ix + i, v = iy + j;
++                    if (u < 0 || u >= w || v < 0 || v >= h)
++                        continue;
++                    float weight = (1 - fabsf(sx - u)) * (1 - fabsf(sy - v));
++                    CARD32 pixel = b->argb[v * w + u];
++                    for (int k = 0; k < 4; k++)
++                        channels[k] += weight * ((pixel >> (8 * k)) & 255);
++                }
++            }
++            float a = channels[3];
++            channels[2] += p->tint * 0.68f * (a - channels[2]);
++            channels[1] += p->tint * (0.03f * a - 0.61f * channels[1]);
++            channels[0] += p->tint * (0.26f * a - 0.54f * channels[0]);
++            for (int k = 0; k < 4; k++)
++                frame[y * w + x] |= (CARD32) (channels[k] + 0.5f) << (8 * k);
++        }
++    }
++    return frame;
++}
++
+ /**
+  * Synchronize the sprite with the cursor.
+  *
+--- a/mi/misprite.c
++++ b/mi/misprite.c
+@@ -659,7 +659,8 @@
+         miSpriteRegisterBlockHandler(pScreen, pScreenPriv);
+     if (pPointer->x == x &&
+         pPointer->y == y &&
+-        pPointer->pCursor == pCursor && !pPointer->checkPixels) {
++        pPointer->pCursor == pCursor && !pPointer->checkPixels &&
++        !miPulseRepaint(pDev)) {
+         return;
+     }
+     pPointer->x = x;
+--- a/mi/midispcur.c
++++ b/mi/midispcur.c
+@@ -175,14 +175,14 @@
+ }
+ 
+ static Bool
+-miDCRealize(ScreenPtr pScreen, CursorPtr pCursor)
++miDCRealize(DeviceIntPtr dev, ScreenPtr pScreen, CursorPtr pCursor)
+ {
+     miDCScreenPtr pScreenPriv = dixLookupPrivate(&pScreen->devPrivates, miDCScreenKey);
+     GCPtr pGC;
+     ChangeGCVal gcvals;
+     PixmapPtr   sourceBits, maskBits;
+ 
+-    if (pScreenPriv->pCursor == pCursor)
++    if (pScreenPriv->pCursor == pCursor && !miPulseActive(dev))
+         return TRUE;
+ 
+     if (pCursor->bits->argb) {
+@@ -206,11 +206,13 @@
+             (*pScreen->DestroyPixmap) (pPixmap);
+             return FALSE;
+         }
++        CARD32 *frame = miPulsePixels(dev, pCursor);
+         ValidateGC(&pPixmap->drawable, pGC);
+         (*pGC->ops->PutImage) (&pPixmap->drawable, pGC, 32,
+                                0, 0, pCursor->bits->width,
+                                pCursor->bits->height,
+-                               0, ZPixmap, (char *) pCursor->bits->argb);
++                               0, ZPixmap, (char *) (frame ? frame : pCursor->bits->argb));
++        free(frame);
+         FreeScratchGC(pGC);
+         pPicture = CreatePicture(0, &pPixmap->drawable,
+                                  pFormat, 0, 0, serverClient, &error);
+@@ -218,7 +220,9 @@
+         if (!pPicture)
+             return FALSE;
+ 
+-        miDCSwitchScreenCursor(pScreen, pCursor, NULL, NULL, pPicture);
++        /* Never cache a generated frame as the original cursor. */
++        miDCSwitchScreenCursor(pScreen, miPulseActive(dev) ? NULL : pCursor,
++                               NULL, NULL, pPicture);
+         return TRUE;
+     }
+ 
+@@ -355,7 +359,7 @@
+     miDCBufferPtr pBuffer;
+     WindowPtr pWin;
+ 
+-    if (!miDCRealize(pScreen, pCursor))
++    if (!miDCRealize(pDev, pScreen, pCursor))
+         return FALSE;
+ 
+     pWin = pScreen->root;
+--- a/hw/xfree86/ramdac/xf86CursorRD.c
++++ b/hw/xfree86/ramdac/xf86CursorRD.c
+@@ -343,7 +343,8 @@
+ 
+         if (infoPtr->pScrn->vtSema &&
+             (ScreenPriv->ForceHWCursorCount ||
+-             xf86CheckHWCursor(pScreen, cursor, infoPtr))) {
++             (!(cursor->bits->argb && miPulseActive(pDev)) &&
++              xf86CheckHWCursor(pScreen, cursor, infoPtr)))) {
+ 
+             if (ScreenPriv->SWCursor)   /* remove the SW cursor */
+                 (*ScreenPriv->spriteFuncs->SetCursor) (pDev, pScreen,
