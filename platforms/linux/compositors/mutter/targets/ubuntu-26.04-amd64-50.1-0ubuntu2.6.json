@@ -1,0 +1,41 @@
+{
+  "distribution": "ubuntu",
+  "release": "26.04",
+  "arch": "amd64",
+  "snapshot": "20261219T140000Z",
+  "abi": 18,
+  "name": "Mutter-Ubuntu-26.04-50.1-0ubuntu2.6-amd64",
+  "source": "https://archive.ubuntu.com/ubuntu/pool/main/m/mutter",
+  "sha256": {
+    "mutter_50.1-0ubuntu2.6.dsc": "f8fb3759c5f1739b5df6e90013f7873dc22639060868cb3a6517e78870cb574c",
+    "mutter_50.1.orig.tar.xz": "9344502ce473f788795f26b45f8b8ff53c0a36b867470d705a11a3ee0911021e",
+    "mutter_50.1-0ubuntu2.6.debian.tar.xz": "12e9a0e691777d84ed13d6c228afb293bf70eef3c658add12f2c4e18a5493d4b"
+  },
+  "stock_sha256": "3e5dbdb84fc160c357f43768532574fcad7bf603b78909f9a1eb93ce9502e125",
+  "patches": "50.1/ubuntu/50.1-0ubuntu2.6",
+  "build_dep": "mutter",
+  "options": [
+    "-Dbash_completion=false",
+    "-Dtests=disabled",
+    "-Dintrospection=false",
+    "-Ddocs=false",
+    "-Dauto_features=enabled",
+    "-Degl_device=true",
+    "-Dremote_desktop=true",
+    "-Dwayland_eglstream=true",
+    "-Ddevkit=disabled",
+    "-Dbuildtype=release"
+  ],
+  "package": "deb",
+  "unit": "org.gnome.Shell@ubuntu.service",
+  "scripts": [
+    "install.sh",
+    "session.sh",
+    "verify.sh",
+    "rollback.sh"
+  ],
+  "requires": {
+    "libmutter-18-0": "50.1-0ubuntu2.6",
+    "gnome-shell": "50.1-0ubuntu1.5"
+  }
+}

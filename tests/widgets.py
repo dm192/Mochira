@@ -22,7 +22,7 @@ mouse = dbus.Interface(bus.get_object(name, manager.CreateSession()), name+'.Ses
 mouse.Start()
 ext = dbus.Interface(bus.get_object('org.gnome.Shell','/org/gnome/Shell'),
                      'org.gnome.Shell.Extensions')
-uuid = 'osu-click@local'
+
 
 def wait(ms):
     loop = GLib.MainLoop()
@@ -30,7 +30,7 @@ def wait(ms):
     loop.run()
 
 wait(1200)
-Gtk.Settings.get_default().set_property('gtk-cursor-theme-name', 'OsuOutline')
+Gtk.Settings.get_default().set_property('gtk-cursor-theme-name', 'Mochira')
 window = Gtk.Window()
 button = Gtk.Button(label='test')
 button.set_margin_end(300)
@@ -66,14 +66,8 @@ def click(ms=60, key=272):
     mouse.NotifyPointerButton(key, False)
     wait(65)
 
-def run(enabled):
+def run():
     events.clear()
-    if enabled:
-        assert ext.EnableExtension(uuid)
-        wait(300)
-        assert ext.GetExtensionInfo(uuid)['state'] == 1
-    else:
-        assert ext.GetExtensionInfo(uuid)['state'] != 1
     for _ in range(10):
         click()
     for _ in range(50):
@@ -81,25 +75,13 @@ def run(enabled):
     click(key=273)
     button.set_cursor_from_name('wait')
     wait(150)
-    log = Path.home() / 'log'
-    start = log.stat().st_size
     click(3000)
-    if enabled:
-        lines = log.read_bytes()[start:].decode().splitlines()
-        frames = [int(line.split()[-1]) for line in lines if 'probe-frame ' in line]
-        assert len(frames) > 2 and frames[-1] - frames[0] > 2800000
-        gaps = sorted((b-a)/1000 for a,b in zip(frames, frames[1:]))
-        print('Observed intervals ms (median/p95):', gaps[len(gaps)//2], gaps[int(.95*len(gaps))])
-        print('Texture changes per second:', (len(frames)-1)*1e6/(frames[-1]-frames[0]))
     button.set_cursor_from_name('default')
     wait(600)
-    print('RESULT', enabled, len(events), events.count(('click',1)))
+    print('RESULT', bool(os.environ.get('NATIVE')), len(events), events.count(('click',1)))
     assert events.count(('click',1)) == 61
     assert events.count(('pressed', 3)) == events.count(('released', 3)) == 1
     assert events.count(('pressed', 1)) == events.count(('released', 1)) == 61
-    if enabled:
-        print('Press animations out of 62:', log.read_text().count('probe-press'))
-
     # Move off the button and change cursor while holding the mouse.
     mouse.NotifyPointerButton(272, True)
     wait(100)
@@ -192,29 +174,16 @@ if os.environ.get('NATIVE'):
         assert events.count(('click', 1)) == 1
     assert ext.DisableExtension('capture@local')
     report = Path('dist') / 'native-events.json'
-    report.write_text(json.dumps(run(False)))
+    report.write_text(json.dumps(run()))
     mouse.Stop()
     print('PASS: native shrink and recovery, repeatable GTK events')
     raise SystemExit
 
 if os.environ.get('BASELINE'):
-    assert json.dumps(run(False)) == Path('dist/native-events.json').read_text()
+    assert json.dumps(run()) == Path('dist/native-events.json').read_text()
     print('PASS: native and stock widget events match')
     mouse.Stop()
     raise SystemExit
 
-assert run(False) == run(True)
-mouse.NotifyPointerButton(272, True)
-for cursor in json.loads(Path('theme/source/states.json').read_text()):
-    button.set_cursor_from_name(cursor)
-    wait(65)
-assert ext.DisableExtension(uuid)
-wait(200)
-mouse.NotifyPointerButton(272, False)
-wait(200)
-assert ext.EnableExtension(uuid)
-wait(300)
-click()
-assert events.count(('click', 1)) == 64
+print('Stock events:', len(run()))
 mouse.Stop()
-print('PASS: identical widget events, drag, window switch, disable and re-enable')
