@@ -127,13 +127,20 @@ jobs:
           persist-credentials: false
           ref: ${{ github.sha }}
           path: runner
-          sparse-checkout: scripts
+          sparse-checkout: |
+            scripts
+            tests
       - env:
           TARGET: ${{ matrix.target }}
           VERSION: ${{ needs.validate.outputs.version }}
           UBUNTU: ${{ matrix.release }}
         run: |
           mkdir "$RUNNER_TEMP/out"
+          # Backport only the cleanup fix for the original 0.0.1 test launcher.
+          if [[ "$VERSION" == 0.0.1 ]]; then
+            echo "aef5f06ee50b9fe98ac64018d68f2737f31e198fda986417c342af8aaebbb70f  source/tests/wayland.sh" | sha256sum -c -
+            cp runner/tests/wayland.sh source/tests/wayland.sh
+          fi
           export SNAPSHOT=$(jq -er .snapshot source/platforms/linux/compositors/*/targets/"$TARGET.json")
           [[ "$SNAPSHOT" =~ ^[0-9]{8}T[0-9]{6}Z$ ]]
           docker run --rm --workdir /work -e TARGET -e VERSION -e SNAPSHOT \

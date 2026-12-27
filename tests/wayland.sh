@@ -2,7 +2,16 @@
 set -eu
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+# D-Bus activated services can finish writing after the private bus exits.
+cleanup() {
+    local delay
+    for delay in 0.1 0.3 1; do
+        if rm -rf -- "$tmp" 2>/dev/null; then return 0; fi
+        sleep "$delay"
+    done
+    rm -rf -- "$tmp"
+}
+trap cleanup EXIT
 mkdir -p "$tmp/.local/share/gnome-shell/extensions" "$tmp/.icons"
 ln -s "$PWD/dist/Mochira" "$tmp/.icons/Mochira"
 test -f dist/Mochira/cursors/default
