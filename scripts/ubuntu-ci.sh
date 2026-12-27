@@ -35,7 +35,10 @@ apt-get build-dep -y --allow-downgrades --no-install-recommends "mutter=$mutter"
 apt-get install -y --allow-downgrades --no-install-recommends build-essential meson ninja-build curl dpkg-dev patch patchelf \
     "libmutter-$abi-0=$mutter" "gnome-shell=$shell" dbus-daemon python3-dbus python3-gi-cairo \
     gir1.2-gtk-4.0 gir1.2-rsvg-2.0 python3-pil fonts-dejavu-core libxcursor1 libgl1-mesa-dri \
-    adwaita-icon-theme gsettings-desktop-schemas xkb-data gnome-session-bin evolution-data-server python3-dbusmock
+    adwaita-icon-theme gsettings-desktop-schemas xkb-data gnome-session-bin evolution-data-server python3-dbusmock \
+    nautilus gnome-calculator
+# A minimal image otherwise has no installed Dash favorites to measure.
+test -f /usr/share/applications/org.gnome.Nautilus.desktop
 # Headless Shell uses the system bus in addition to the private test session bus.
 # This daemon lives entirely inside the disposable container.
 install -d /run/dbus
