@@ -10,7 +10,7 @@ LANGS = {'en':'Default', 'zh-CN':'ChineseSimplified', 'zh-TW':'ChineseTraditiona
          'ja':'Japanese', 'ko':'Korean'}
 
 
-def icon(name, sizes):
+def icon(name, sizes, small=None):
     svg = Path('assets/branding') / (name+'.svg')
     png = Path('build') / (name+'.png')
     if shutil.which('inkscape'):
@@ -28,15 +28,22 @@ def icon(name, sizes):
         Rsvg.Handle.new_from_file(str(svg)).render_document(cairo.Context(surface),bounds)
         surface.write_to_png(str(png))
     image = Image.open(png).convert('RGBA')
-    image.save(png.with_suffix('.ico'), sizes=[(n,n) for n in sizes if n <= 256])
+    # Explorer and the installer also display 16–32 px versions of the app icon.
+    frames = {}
     for n in sizes:
-        image.resize((n,n),Image.Resampling.LANCZOS).save(f'build/{name}-{n}.png')
+        frame = small[n] if small and n <= 32 else image.resize((n,n), Image.Resampling.LANCZOS)
+        frame.save(f'build/{name}-{n}.png')
+        if n <= 256:
+            frames[n] = frame
+    image.save(png.with_suffix('.ico'), sizes=[f.size for f in frames.values()],
+               append_images=list(frames.values()))
+    return frames
 
 
 def generate(version):
     Path('build').mkdir(exist_ok=True)
-    icon('mochira', [16,20,24,32,40,48,64,128,256,512,1024])
-    icon('tray', [16,20,24,32,40,48,64])
+    small = icon('tray', [16,20,24,32,40,48,64])
+    icon('mochira', [16,20,24,32,40,48,64,128,256,512,1024], small)
     loc = [json.loads((BASE/'locales'/f'{tag}.json').read_text(encoding='utf-8')) for tag in LANGS]
     lines = [f'#define VERSION L"{version}"', 'enum { '+', '.join('TXT_'+k for k in loc[0])+' };',
              'static const wchar_t *const text[5]['+str(len(loc[0]))+'] = {']

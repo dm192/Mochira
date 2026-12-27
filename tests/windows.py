@@ -52,3 +52,26 @@ for path in scheme:
     assert (out / path.split('\\')[-1]).is_file()
 assert (out/'Mochira.exe').read_bytes()[:2] == b'MZ'
 print('PASS: 49 Windows cursors, five sizes, 48 frames per ANI, 17 scheme slots')
+
+
+def embedded_icons(name, expected):
+    ico = (root/'build'/f'{name}.ico').read_bytes()
+    assert unpack_from('<3H', ico) == (0, 1, len(expected))
+    frames = {}
+    for i in range(len(expected)):
+        w, h, _, _, _, _, size, offset = unpack_from('<4BHHII', ico, 6+16*i)
+        assert w == h and size > 0
+        frame = ico[offset:offset+size]
+        assert len(frame) == size and frame in executable
+        frames[w or 256] = frame
+    assert frames.keys() == expected
+    return frames
+
+
+executable = (out/'Mochira.exe').read_bytes()
+tray_sizes = {16,20,24,32,40,48,64}
+app = embedded_icons('mochira', tray_sizes | {128,256})
+tray = embedded_icons('tray', tray_sizes)
+for n in tray_sizes:
+    assert (app[n] == tray[n]) == (n <= 32)
+print('PASS: embedded app and tray icons, including dedicated small artwork')

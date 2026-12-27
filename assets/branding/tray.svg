@@ -1,5 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 16 16">
- <rect width="16" height="16" rx="4" fill="#302038"/>
- <path d="M3 3 13 8 8 9 5 13Z" fill="#ff65a1" stroke="#fff" stroke-linejoin="round" stroke-width="1.25"/>
- <circle cx="11.5" cy="12" r="1.5" fill="#ff85b3"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 32 32">
+  <title>Mochira · Fold, small sizes — Malsa and contributors, CC BY-NC-SA 4.0</title>
+  <defs>
+    <linearGradient id="wing" x2=".8" y2=".85">
+      <stop stop-color="#ff946e"/>
+      <stop offset=".45" stop-color="#ff729c"/>
+      <stop offset="1" stop-color="#ff3086"/>
+    </linearGradient>
+    <linearGradient id="tail" x2=".7" y2="1">
+      <stop stop-color="#6225d0"/>
+      <stop offset="1" stop-color="#bc7aff"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#tail)" d="M12 17Q22 12 25 21Q27 26 31 28Q21 31 12 21Z"/>
+  <path fill="#df237e" d="M2 5L26 14C17 14 16 28 12 30Q10 31 9 28Z"/>
+  <path fill="url(#wing)" d="M2 5Q1 0 6 2Q22 7 29 12Q33 15 28 16C17 18 11 14 9 28Z"/>
+  <path fill="#ffe2f1" d="M9 28C8 13 17 17 28 16C17 19 12 15 9 28Z"/>
 </svg>
