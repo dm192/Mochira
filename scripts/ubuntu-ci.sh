@@ -35,14 +35,19 @@ apt-get build-dep -y --allow-downgrades --no-install-recommends "mutter=$mutter"
 apt-get install -y --allow-downgrades --no-install-recommends build-essential meson ninja-build curl dpkg-dev patch patchelf \
     "libmutter-$abi-0=$mutter" "gnome-shell=$shell" dbus-daemon python3-dbus python3-gi-cairo \
     gir1.2-gtk-4.0 gir1.2-rsvg-2.0 python3-pil fonts-dejavu-core libxcursor1 libgl1-mesa-dri \
-    adwaita-icon-theme gsettings-desktop-schemas xkb-data gnome-session-bin evolution-data-server
+    adwaita-icon-theme gsettings-desktop-schemas xkb-data gnome-session-bin evolution-data-server python3-dbusmock
 # Headless Shell uses the system bus in addition to the private test session bus.
 # This daemon lives entirely inside the disposable container.
 install -d /run/dbus
 dbus-uuidgen --ensure
 dbus-daemon --system --fork --nopidfile
-gdbus call --system --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.ListNames
 useradd -m builder
+# There is no systemd PID 1 in Docker. Give Shell a login session without
+# mounting host sockets. Mutter, Wayland, GTK and the click tests stay real.
+python3 -m dbusmock --system -t logind -l /tmp/logind.log &
+gdbus wait --system --timeout 10 org.freedesktop.login1
+gdbus call --system -d org.freedesktop.login1 -o /org/freedesktop/login1 \
+    -m org.freedesktop.DBus.Mock.AddSession c1 seat0 "$(id -u builder)" builder true
 chown -R builder /work
 runuser -u builder -- python3 scripts/build.py linux --target "$TARGET" --version "$VERSION"
 runuser -u builder -- python3 scripts/check_packages.py "$VERSION" "$TARGET"
