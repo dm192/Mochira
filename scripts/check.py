@@ -1,0 +1,61 @@
+"""Repository invariants, safe to run without desktop or build dependencies."""
+from pathlib import Path
+import json
+import os
+import re
+import subprocess
+import sys
+
+from build import BACKENDS, ROOT, targets, version
+
+os.chdir(ROOT)
+langs = {'en', 'zh-CN', 'zh-TW', 'ja', 'ko'}
+locales = Path('platforms/windows/locales')
+terms = Path('licenses/Malsora-1.0')
+assert {p.stem for p in locales.glob('*.json')} == langs
+assert {p.stem for p in terms.glob('*.md')} == langs
+keys = json.loads((locales/'en.json').read_text(encoding='utf8')).keys()
+for tag in langs:
+    messages = json.loads((locales/f'{tag}.json').read_text(encoding='utf8'))
+    assert messages.keys() == keys and all(v.strip() for v in messages.values()), tag
+    guide = Path(f'docs/{tag}/README.md').read_text(encoding='utf8')
+    for token in ('osu!', 'ppy Pty Ltd', 'macOS', 'Malsora', 'GPL-2.0-or-later',
+                  'CC BY-NC-SA 4.0', 'CC BY-NC 4.0', 'CC BY-SA 4.0', 'Codex',
+                  'verify.sh', 'rollback.sh', 'scripts/check.py', f'{tag}.md'):
+        assert token in guide, (tag,token)
+    assert 'ppy Pty Ltd' in messages['notice']
+    legal = (terms/f'{tag}.md').read_text(encoding='utf8')
+    assert re.findall(r'^## (\d+)\.', legal, re.M) == list(map(str,range(1,19)))
+    assert 'LicenseRef-Malsora-1.0' in legal and 'osu' not in legal.lower().split()
+for name in ['CC-BY-NC-4.0','CC-BY-SA-4.0','CC-BY-NC-SA-4.0','GPL-2.0']:
+    assert Path(f'licenses/third-party/{name}.txt').stat().st_size > 15000
+for directory in ['docs','assets','platforms','licenses','theme']:
+    for page in Path(directory).rglob('*.md'):
+        for href in re.findall(r'\]\(([^)#]+)',page.read_text(encoding='utf8')):
+            if '://' not in href:
+                assert (page.parent/href).exists(), (page,href)
+for page in Path('.').glob('*.md'):
+    for href in re.findall(r'\]\(([^)#]+)',page.read_text(encoding='utf8')):
+        assert '://' in href or Path(href).exists(), (page,href)
+assert version('1.2.3') == '1.2.3'
+for bad in ['v1.2.3','01.0.0','0.1','1.2.3-rc','65536.1.1','1.0.0\n']:
+    try:
+        version(bad)
+    except ValueError:
+        continue
+    raise AssertionError(bad)
+assert targets() and len(targets()) == len(list(BACKENDS.glob('*/targets/*.json')))
+for key, path in targets().items():
+    t = json.loads(path.read_text())
+    backend = path.parents[1]
+    assert re.fullmatch('[a-z0-9.-]+', key)
+    assert re.fullmatch('[0-9]{8}T[0-9]{6}Z',t['snapshot'])
+    assert all(re.fullmatch('[0-9a-f]{64}',d) for d in t['sha256'].values())
+    folder = backend/'patches'/t['patches']
+    series = (folder/'series').read_text().splitlines()
+    assert series and all((folder/item).is_file() for item in series)
+    assert all((backend/'scripts'/item).is_file() for item in t['scripts'])
+    assert not list(backend.rglob('meson.build'))
+assert subprocess.run([sys.executable,'scripts/build.py','linux','--target','unsupported'],
+                      capture_output=True).stderr.startswith(b'No unique exact match')
+print('PASS: five languages, notices, links, versions and compositor recipes')
