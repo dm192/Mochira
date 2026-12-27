@@ -1,7 +1,7 @@
-// Feed real alpha planes through the exact renderer used by OsuPulse.
+// Feed real alpha planes through the exact renderer used by Mochira.
 #include <assert.h>
 #include <stdio.h>
-#include "../windows/feedback.h"
+#include "../platforms/windows/src/feedback.h"
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>

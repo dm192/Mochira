@@ -5,7 +5,7 @@ from struct import unpack_from
 
 root = Path(__file__).resolve().parents[1]
 out = root / 'dist/Windows'
-states = json.loads((root / 'theme/source/states.json').read_text())
+states = json.loads((root / 'build/states.json').read_text())
 
 
 def chunks(data):
@@ -50,5 +50,5 @@ scheme = inf.split('0x00000000,"')[1].split('"')[0].split(',')
 assert len(scheme) == 17
 for path in scheme:
     assert (out / path.split('\\')[-1]).is_file()
-assert (out/'OsuPulse.exe').read_bytes()[:2] == b'MZ'
+assert (out/'Mochira.exe').read_bytes()[:2] == b'MZ'
 print('PASS: 49 Windows cursors, five sizes, 48 frames per ANI, 17 scheme slots')

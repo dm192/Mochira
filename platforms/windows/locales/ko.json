@@ -1,0 +1,18 @@
+{
+  "language": "언어",
+  "auto": "시스템 설정",
+  "start": "로그인 시 시작",
+  "about": "Mochira 정보",
+  "quit": "종료",
+  "version": "버전",
+  "project": "프로젝트 페이지",
+  "license": "라이선스",
+  "credits": "제삼자 고지",
+  "error": "설정을 저장하거나 항목을 열 수 없습니다.",
+  "author": "Malsa(dm192) 및 기여자",
+  "ai": "개발 및 문서 작성 AI 지원",
+  "notice": "독립적인 비공식 커뮤니티 작품입니다. osu!, ppy Pty Ltd 및 해당 팀과 소속·제휴·후원·공인 관계가 없습니다.",
+  "apply": "Mochira 커서 구성표 바로 적용",
+  "launch": "Mochira 실행",
+  "close": "먼저 트레이에서 Mochira를 종료하세요."
+}

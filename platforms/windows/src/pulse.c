@@ -13,6 +13,7 @@ enum { TRAY = WM_APP + 1 };
 static NOTIFYICONDATAW tray;
 static HDC canvas;
 static uint32_t *pixels;
+#include "tray.h"
 
 // GetIconInfo returns private GDI bitmaps, but the cursor handle stays borrowed.
 static BOOL read_shape(HCURSOR cursor, Shape *s) {
@@ -114,14 +115,7 @@ static LRESULT CALLBACK handler(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
     case WM_NCHITTEST: return HTTRANSPARENT;
     case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
     case WM_TIMER: tick(hwnd); return 0;
-    case TRAY:
-        if (l == WM_RBUTTONUP || l == WM_LBUTTONDBLCLK) DestroyWindow(hwnd);
-        return 0;
-    case WM_DESTROY:
-        KillTimer(hwnd, 1);
-        Shell_NotifyIconW(NIM_DELETE, &tray);
-        PostQuitMessage(0);
-        return 0;
+    case WM_DESTROY: KillTimer(hwnd, 1); return 0;
     }
     return DefWindowProcW(hwnd, msg, w, l);
 }
@@ -131,11 +125,11 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev, LPSTR cmd, int show) {
     HANDLE mutex = CreateMutexW(NULL, FALSE, L"Local\\OsuOutlinePulse");
     if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) return 1;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    WNDCLASSW cls = {.lpfnWndProc = handler, .hInstance = instance, .lpszClassName = L"OsuPulse"};
+    WNDCLASSW cls = {.lpfnWndProc = handler, .hInstance = instance, .lpszClassName = L"MochiraOverlay"};
     if (!RegisterClassW(&cls)) return 1;
     HWND hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT |
                                 WS_EX_TOPMOST | WS_EX_TOOLWINDOW, cls.lpszClassName,
-                                L"Osu Outline", WS_POPUP, 0, 0, SIDE, SIDE,
+                                L"Mochira", WS_POPUP, 0, 0, SIDE, SIDE,
                                 NULL, NULL, instance, NULL);
     BITMAPINFO bitmap = {.bmiHeader = {.biSize = sizeof(BITMAPINFOHEADER), .biWidth = SIDE,
         .biHeight = -SIDE, .biPlanes = 1, .biBitCount = 32, .biCompression = BI_RGB}};
@@ -143,13 +137,25 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev, LPSTR cmd, int show) {
     HBITMAP dib = CreateDIBSection(canvas, &bitmap, DIB_RGB_COLORS, (void **)&pixels, NULL, 0);
     if (!hwnd || !canvas || !dib) return 1;
     HGDIOBJ old = SelectObject(canvas, dib);
+    overlay = hwnd;
+    cls.lpszClassName = L"MochiraTray";
+    cls.lpfnWndProc = owner;
+    cls.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));
+    if (!RegisterClassW(&cls)) return 1;
+    HWND control = CreateWindowExW(WS_EX_TOOLWINDOW,cls.lpszClassName,L"Mochira",
+                                    WS_POPUP,0,0,0,0,NULL,NULL,instance,NULL);
+    DWORD length = GetModuleFileNameW(NULL,exe,MAX_PATH);
+    if (!control || !length || length >= MAX_PATH) return 1;
+    StringCchPrintfW(command,MAX_PATH+4,L"\"%ls\"",exe);
+    taskbar = RegisterWindowMessageW(L"TaskbarCreated");
+    language();
     tray.cbSize = sizeof(tray);
-    tray.hWnd = hwnd;
+    tray.hWnd = control;
     tray.uID = 1;
     tray.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     tray.uCallbackMessage = TRAY;
-    tray.hIcon = LoadIconW(NULL, IDI_APPLICATION);
-    lstrcpyW(tray.szTip, L"Osu Outline - right-click to exit");
+    tray.hIcon = LoadImageW(instance,MAKEINTRESOURCEW(2),IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED);
+    lstrcpyW(tray.szTip, L"Mochira " VERSION);
     if (!SetTimer(hwnd, 1, 10, NULL) || !Shell_NotifyIconW(NIM_ADD, &tray)) return 1;
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) DispatchMessageW(&msg);

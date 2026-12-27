@@ -1,0 +1,18 @@
+{
+  "language": "语言",
+  "auto": "跟随系统",
+  "start": "开机自启",
+  "about": "关于 Mochira",
+  "quit": "退出",
+  "version": "版本",
+  "project": "项目主页",
+  "license": "许可证",
+  "credits": "第三方声明",
+  "error": "无法保存设置或打开所选项目。",
+  "author": "Malsa（dm192）与贡献者",
+  "ai": "AI 辅助开发与文档撰写",
+  "notice": "独立的非官方社区作品，与 osu!、ppy Pty Ltd 及其团队无隶属、合作、赞助或背书关系。",
+  "apply": "立即应用 Mochira 指针方案",
+  "launch": "启动 Mochira",
+  "close": "请先从托盘退出 Mochira。"
+}

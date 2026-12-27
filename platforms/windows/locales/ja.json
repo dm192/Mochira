@@ -1,0 +1,18 @@
+{
+  "language": "言語",
+  "auto": "システム設定",
+  "start": "ログイン時に起動",
+  "about": "Mochira について",
+  "quit": "終了",
+  "version": "バージョン",
+  "project": "プロジェクトページ",
+  "license": "ライセンス",
+  "credits": "第三者の権利表記",
+  "error": "設定の保存または項目の表示に失敗しました。",
+  "author": "Malsa（dm192）とコントリビューター",
+  "ai": "開発・文書作成の AI 支援",
+  "notice": "非公式の独立したコミュニティ作品です。osu!、ppy Pty Ltd およびそのチームとの所属・提携・協賛・公認関係はありません。",
+  "apply": "Mochira のカーソルを今すぐ適用",
+  "launch": "Mochira を起動",
+  "close": "先にトレイから Mochira を終了してください。"
+}

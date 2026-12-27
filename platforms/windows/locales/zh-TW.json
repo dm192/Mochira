@@ -1,0 +1,18 @@
+{
+  "language": "語言",
+  "auto": "跟隨系統",
+  "start": "開機自動啟動",
+  "about": "關於 Mochira",
+  "quit": "結束",
+  "version": "版本",
+  "project": "專案首頁",
+  "license": "授權條款",
+  "credits": "第三方聲明",
+  "error": "無法儲存設定或開啟所選項目。",
+  "author": "Malsa（dm192）與貢獻者",
+  "ai": "AI 輔助開發與文件撰寫",
+  "notice": "獨立的非官方社群作品，與 osu!、ppy Pty Ltd 及其團隊無隸屬、合作、贊助或背書關係。",
+  "apply": "立即套用 Mochira 游標配置",
+  "launch": "啟動 Mochira",
+  "close": "請先從系統匣結束 Mochira。"
+}

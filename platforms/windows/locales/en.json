@@ -1,0 +1,18 @@
+{
+  "language": "Language",
+  "auto": "System default",
+  "start": "Start at sign-in",
+  "about": "About Mochira",
+  "quit": "Exit",
+  "version": "Version",
+  "project": "Project page",
+  "license": "Licenses",
+  "credits": "Third-party notices",
+  "error": "Could not save the setting or open the requested item.",
+  "author": "Malsa (dm192) and contributors",
+  "ai": "AI assistance in development and documentation",
+  "notice": "Independent community project. Not affiliated with, sponsored or endorsed by osu!, ppy Pty Ltd or their teams.",
+  "apply": "Apply the Mochira cursor scheme now",
+  "launch": "Launch Mochira",
+  "close": "Exit Mochira from the tray before continuing."
+}
