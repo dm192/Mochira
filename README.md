@@ -6,6 +6,8 @@
 
 Mochira brings an outlined pointer and 48 companion states to Linux and Windows. The waiting cursors animate at about 60 frames per second. Click feedback is optional and separate from the theme.
 
+On **macOS 13+**, install Pillow and resvg-py, build the experimental menu bar app with `python3 platforms/macos/build.py` and open `dist/Mochira.app`. Toggle the session cursor theme and click feedback independently. See the [macOS guide](docs/en/README.md#macos-13) for requirements and limitations.
+
 ## Choose a [release download](https://github.com/dm192/Osu-Outline-Complete/releases)
 
 | Platform | Files | What to expect |
@@ -16,7 +18,7 @@ Mochira brings an outlined pointer and 48 companion states to Linux and Windows.
 | Kubuntu 24.04 / 26.04 amd64 Plasma Wayland | Matching KWin .deb and Tools.tar.gz | Native press, hold and release on the listed KWin versions |
 | Developers | Matching Source.tar.xz | Patched compositor source and build instructions |
 
-Read the localized guide above before installing. Native X11 feedback is [experimental](platforms/linux/compositors/xorg/README.md) and excluded from releases. XWayland applications use the Wayland backend. macOS is on hold because the maintainer has no Mac to test on.
+Read the localized guide above before installing. Native X11 feedback is [experimental](platforms/linux/compositors/xorg/README.md) and excluded from releases. XWayland applications use the Wayland backend.
 
 ## Rights and contributions
 

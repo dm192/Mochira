@@ -8,6 +8,18 @@
 
 [GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
+## macOS 13+
+
+Xcode 15 以上と Python 3.10 以上の仮想環境でビルドします。メニューバーから Mochira カーソルとクリック効果を個別に切り替えられます。試験的なテーマは macOS の非公開 API で復元可能な登録済みカーソルのみを変更します。独自描画カーソルと 30 フレームのビーチボールは対象外です。処理中のアニメーションは 1 周 792 ミリ秒、24 フレームです。テーマをオフにするか通常終了すると元に戻ります。強制終了後に必要なら再ログインしてください。
+
+```sh
+python3 -m pip install Pillow resvg-py
+python3 platforms/macos/build.py --dmg
+open dist/Mochira.app
+```
+
+`swift test --package-path platforms/macos`
+
 ## Windows x64
 
 Setup は現在のユーザー用です。配色の適用とサインイン時の起動は任意です。ポータブル版は固定フォルダーに展開し、マウス → ポインターでファイルを指定し Mochira.exe を起動します。トレイを右クリックするとバージョン、言語、自動起動、情報、終了を選べます。システムポインターを表示したまま視覚効果を加えます。見当たらなければ隠れたアイコンを確認します。移動や削除の前に自動起動を解除し、終了して別の配色に切り替えます。インストール版は終了後に設定から削除します。配色が変更されず有効ならバックアップを復元します。
@@ -67,7 +79,7 @@ python3 scripts/build.py linux --list-targets
 python3 scripts/build.py linux --target auto --version 1.2.3
 ```
 
-`platforms/linux/compositors/` に版別の対象、パッチ、試験、復旧処理を追加します。`platforms/linux/common/README.md` を参照し、隔離環境でウィジェットが受け取るクリックを検証します。5 言語を同期してください。名前 x.y.z と対応タグ x.y.z または vx.y.z の正式 Release 公開で CI が動きます。macOS TODO は管理者が Mac を所有していないため保留中です。
+`platforms/linux/compositors/` に版別の対象、パッチ、試験、復旧処理を追加します。`platforms/linux/common/README.md` を参照し、隔離環境でウィジェットが受け取るクリックを検証します。5 言語を同期してください。名前 x.y.z と対応タグ x.y.z または vx.y.z の正式 Release 公開で CI が動きます。
 
 ## 許諾と例
 

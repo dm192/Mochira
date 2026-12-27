@@ -8,6 +8,18 @@
 
 [GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
+## macOS 13+
+
+Xcode 15 이상과 Python 3.10 이상 가상 환경에서 빌드합니다. 메뉴 막대에서 Mochira 커서 테마와 클릭 효과를 각각 켜고 끌 수 있습니다. 실험용 테마는 macOS 비공개 API로 복원할 수 있는 등록된 커서만 바꿉니다. 앱 자체 커서와 30프레임 무지개 커서는 유지됩니다. 작업 중 애니메이션은 한 바퀴에 24프레임, 792밀리초입니다. 테마를 끄거나 정상 종료하면 이전 커서가 복원됩니다. 강제 종료 후 필요하면 로그아웃하고 다시 로그인하세요.
+
+```sh
+python3 -m pip install Pillow resvg-py
+python3 platforms/macos/build.py --dmg
+open dist/Mochira.app
+```
+
+`swift test --package-path platforms/macos`
+
 ## Windows x64
 
 Setup은 현재 사용자용입니다. 구성표 적용과 로그인 시 시작은 선택 사항입니다. 휴대용은 고정 폴더에 압축을 풀고 마우스 → 포인터에서 파일을 지정한 뒤 Mochira.exe를 실행합니다. 트레이 아이콘을 우클릭하면 버전, 언어, 자동 시작, 정보, 종료를 사용할 수 있습니다. 시스템 포인터를 유지한 채 시각 효과를 더합니다. 아이콘이 없다면 숨겨진 아이콘을 확인하십시오. 휴대용 이동이나 삭제 전 자동 시작을 끄고 종료한 뒤 다른 구성표를 선택하십시오. 설치판은 종료한 뒤 설정에서 제거합니다. 적용된 구성표가 그대로면 백업을 복원합니다.
@@ -67,7 +79,7 @@ python3 scripts/build.py linux --list-targets
 python3 scripts/build.py linux --target auto --version 1.2.3
 ```
 
-`platforms/linux/compositors/`에 버전별 대상, 패치, 테스트, 복구 절차를 추가합니다. `platforms/linux/common/README.md`를 참고하여 격리 환경에서 위젯이 받은 클릭을 검증합니다. 5개 언어를 동기화하십시오. 이름이 x.y.z이고 태그가 x.y.z 또는 vx.y.z인 정식 Release를 게시하면 CI가 실행됩니다. macOS TODO는 관리자가 Mac을 가지고 있지 않아 보류 중입니다.
+`platforms/linux/compositors/`에 버전별 대상, 패치, 테스트, 복구 절차를 추가합니다. `platforms/linux/common/README.md`를 참고하여 격리 환경에서 위젯이 받은 클릭을 검증합니다. 5개 언어를 동기화하십시오. 이름이 x.y.z이고 태그가 x.y.z 또는 vx.y.z인 정식 Release를 게시하면 CI가 실행됩니다.
 
 ## 허락과 예시
 

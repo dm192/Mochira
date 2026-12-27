@@ -8,6 +8,18 @@
 
 [GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
+## macOS 13+
+
+使用 Xcode 15 以上及 Python 3.10 以上，在虛擬環境中建置。選單列中的「Mochira 游標主題」與「點擊回饋」可分別開關。實驗性主題使用 macOS 私有介面，只替換已註冊且可還原的系統游標。應用程式自繪游標與 30 幀系統彩球維持原樣。忙碌動畫每圈 24 幀，耗時 792 毫秒。關閉主題或正常結束即可還原先前的游標。強制結束後如有殘留，請登出再登入。
+
+```sh
+python3 -m pip install Pillow resvg-py
+python3 platforms/macos/build.py --dmg
+open dist/Mochira.app
+```
+
+`swift test --package-path platforms/macos`
+
 ## Windows x64
 
 執行安裝器即可為當前使用者安裝。應用方案和開機自啟均可選。便攜版請解壓到固定目錄，在“滑鼠 → 指標”中指定檔案，再執行 Mochira.exe。右鍵托盤圖示可檢視版本、切換語言和自啟、開啟關於或退出。程式疊加視覺反饋，系統指標保持可見。找不到圖示時檢查隱藏區域。移動或刪除便攜版前先關閉自啟、退出並切換方案。安裝版先退出再從設定解除安裝，仍完整使用本方案時會恢復備份。
@@ -67,7 +79,7 @@ python3 scripts/build.py linux --list-targets
 python3 scripts/build.py linux --target auto --version 1.2.3
 ```
 
-在 `platforms/linux/compositors/` 下按版本新增目標、補丁、測試和回滾方案。參閱 `platforms/linux/common/README.md`。在隔離環境統計真實控制元件收到的點選。同步維護五種語言。手動釋出名稱為 x.y.z、標籤為 x.y.z 或 vx.y.z 的正式 Release 會觸發 CI。macOS TODO 暫緩，因為維護者沒有 Mac 電腦。
+在 `platforms/linux/compositors/` 下按版本新增目標、補丁、測試和回滾方案。參閱 `platforms/linux/common/README.md`。在隔離環境統計真實控制元件收到的點選。同步維護五種語言。手動釋出名稱為 x.y.z、標籤為 x.y.z 或 vx.y.z 的正式 Release 會觸發 CI。
 
 ## 許可與示例
 

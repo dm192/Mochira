@@ -8,6 +8,18 @@ Compare the file digest with SHA256SUMS on the same Release. The 49 states inclu
 
 [GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
+## macOS 13+
+
+Use Xcode 15+ and Python 3.10+ in a virtual environment. In the menu bar, toggle Mochira cursors and click feedback independently. The experimental theme uses private macOS APIs and only changes registered roles it can restore. Custom cursors and the 30-frame beach ball retain their own appearance. Busy animations use 24 frames per 792 ms. Disable the theme or quit normally to restore the previous cursors. After a forced quit, sign out and back in if necessary.
+
+```sh
+python3 -m pip install Pillow resvg-py
+python3 platforms/macos/build.py --dmg
+open dist/Mochira.app
+```
+
+`swift test --package-path platforms/macos`
+
 ## Windows x64
 
 Run Setup for your account. Applying the scheme and starting at sign-in are optional. For portable use, extract the ZIP to a permanent folder, assign cursor files in Mouse → Pointers and run Mochira.exe. Right-click the tray icon for version, language, startup, About and Exit. The app adds visual feedback without replacing the system pointer. If the tray icon is missing, check hidden icons. Before moving or deleting a portable copy, turn off startup, exit and select another scheme. Exit before uninstalling Setup through Settings. An unchanged active scheme is restored from backup.
@@ -67,7 +79,7 @@ python3 scripts/build.py linux --list-targets
 python3 scripts/build.py linux --target auto --version 1.2.3
 ```
 
-Add versioned targets, patches, tests and rollback under `platforms/linux/compositors/`. See `platforms/linux/common/README.md`. Test clicks delivered to real widgets in isolation. Keep all five languages synchronized. Publishing a stable Release named x.y.z with matching tag x.y.z or vx.y.z triggers CI. macOS TODO is pending because the maintainer has no Mac.
+Add versioned targets, patches, tests and rollback under `platforms/linux/compositors/`. See `platforms/linux/common/README.md`. Test clicks delivered to real widgets in isolation. Keep all five languages synchronized. Publishing a stable Release named x.y.z with matching tag x.y.z or vx.y.z triggers CI.
 
 ## Rights and examples
 

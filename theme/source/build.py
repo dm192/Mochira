@@ -188,7 +188,7 @@ def xcursor(frames,hot,dest):
                 data.extend(bytes(((b*a+127)//255,(g*a+127)//255,(r*a+127)//255,a)))
     dest.write_bytes(b'Xcur'+packed(16,0x10000,len(SIZES)*len(frames))+table+data)
 
-def render(atlas=BUILD/"cursor-atlas.svg"):
+def render(atlas=BUILD/"cursor-atlas.svg", *, use_resvg=False):
     entries=[(key,el) for key,(_,frames,_) in shapes.items() for el in frames]
     cols=10; rows=math.ceil(len(entries)/cols)
     parts=[f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{cols*C}" height="{rows*C}" viewBox="0 0 {cols*24} {rows*24}">']
@@ -198,7 +198,10 @@ def render(atlas=BUILD/"cursor-atlas.svg"):
     atlas.write_text('\n'.join(parts))
     with tempfile.TemporaryDirectory(prefix='outline-') as td:
         temp=pathlib.Path(td)/'atlas.png'
-        if shutil.which('inkscape'):
+        if use_resvg:
+            from resvg_py import svg_to_bytes
+            temp.write_bytes(svg_to_bytes(svg_path=str(atlas)))
+        elif shutil.which('inkscape'):
             subprocess.run(['inkscape',str(atlas),'-o',str(temp)],check=True)
         else:
             import gi
