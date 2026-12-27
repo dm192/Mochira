@@ -7,7 +7,7 @@ cp -a /checkout/. .
 # Bootstrap only trust roots. Python and its runtime libraries must come from the snapshot.
 apt-get update --error-on=any
 apt-get install -y --no-install-recommends ca-certificates
-. /etc/os-release
+VERSION_CODENAME=$(. /etc/os-release && printf "%s" "$VERSION_CODENAME")
 cat > /etc/apt/sources.list.d/ubuntu.sources <<SOURCES
 Types: deb deb-src
 URIs: https://snapshot.ubuntu.com/ubuntu/$SNAPSHOT/
