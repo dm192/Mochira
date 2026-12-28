@@ -23,6 +23,53 @@ final class RegistryTests: XCTestCase {
         XCTAssertTrue(cursor.matches(decoded))
     }
 
+    func testAnimatedRegistrationAcceptsOnlyBinary32TimingRounding() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 2, height: 48,
+            bitsPerComponent: 8, bytesPerRow: 8, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 2, height: 48))
+        let requested = CursorImage(size: CGSize(width: 2, height: 2), hot: .zero,
+                                    frames: 24, duration: 0.033, images: [try XCTUnwrap(context.makeImage())])
+        var returned = requested
+        returned.duration = Double(Float32(0.033))
+        XCTAssertNotEqual(requested.duration, returned.duration)
+        XCTAssertTrue(requested.matches(returned))
+        XCTAssertTrue(returned.matches(requested))
+
+        var changed = returned
+        changed.duration = 0.04
+        XCTAssertFalse(requested.matches(changed))
+        changed.duration = Double(Float32(0.033).nextUp)
+        XCTAssertFalse(requested.matches(changed))
+        changed = returned
+        changed.hot.x = 1
+        XCTAssertFalse(requested.matches(changed))
+        changed = returned
+        context.clear(CGRect(x: 1, y: 47, width: 1, height: 1))
+        changed.images[0] = try XCTUnwrap(context.makeImage())
+        XCTAssertFalse(requested.matches(changed))
+
+        for invalid in [0, -0.033, Double.nan, .infinity, .greatestFiniteMagnitude, .leastNonzeroMagnitude] {
+            changed = requested
+            changed.duration = invalid
+            XCTAssertFalse(changed.matches(changed))
+        }
+    }
+
+    func testStaticDurationRemainsExact() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 2, height: 2,
+            bitsPerComponent: 8, bytesPerRow: 8, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        var cursor = CursorImage(size: CGSize(width: 2, height: 2), hot: .zero,
+                                 frames: 1, duration: 0, images: [try XCTUnwrap(context.makeImage())])
+        XCTAssertTrue(cursor.matches(cursor))
+        cursor.duration = 0.033
+        var changed = cursor
+        changed.duration = Double(Float32(cursor.duration))
+        XCTAssertFalse(cursor.matches(changed))
+    }
+
     func testLiveNames() {
         for role in ["com.apple.coregraphics.Arrow", "com.apple.coregraphics.IBeam"] {
             XCTAssertEqual(CursorTheme.liveName(role) { $0 == role + "S" }, role + "S")

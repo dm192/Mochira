@@ -77,10 +77,20 @@ struct CursorImage {
         return result
     }
 
+    private func matchesDuration(_ other: Double) -> Bool {
+        guard duration.isFinite, other.isFinite else { return false }
+        guard frames > 1 else { return duration == other }
+        // WindowServer can round an animated frame interval to binary32.
+        // Compare in that format only, rejecting overflow and underflow to
+        // zero. A broader tolerance could mistake another theme for ours.
+        let interval = Float32(duration)
+        return interval.isFinite && interval > 0 && interval == Float32(other)
+    }
+
     // Compare normalized pixels, since WindowServer can change the bitmap format.
     func matches(_ other: CursorImage) -> Bool {
         guard size == other.size, hot == other.hot, frames == other.frames,
-              duration == other.duration, images.count == other.images.count else { return false }
+              matchesDuration(other.duration), images.count == other.images.count else { return false }
         // A Retina-only change is still a change of ownership.
         return zip(images, other.images).allSatisfy { a, b in
             guard a.width == b.width, a.height == b.height else { return false }
