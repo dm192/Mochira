@@ -1,4 +1,4 @@
-// Shared by the Win32 renderer and platform-independent pixel tests.
+// Shared by Win32, the macOS Feedback target and the pixel tests.
 #pragma once
 #include <math.h>
 #include <stdint.h>
@@ -17,6 +17,7 @@ typedef struct {
 
 // Times in milliseconds. Match MenuCursorContainer's OutQuint and OutElastic.
 static int advance(Pulse *p, int buttons, double now) {
+    // The bitmask tracks both buttons. Only the last release starts recovery.
     if (buttons != p->buttons) {
         if (buttons & ~p->buttons) {
             p->start = now;
@@ -67,6 +68,8 @@ static void prepare(Shape *s) {
     }
 }
 
+// Bilinear sampling uses transparent pixels outside the mask. Clamping
+// to the edge instead would stretch opaque strokes during the rebound.
 static double sample(const Shape *s, double u, double v) {
     int x = (int)floor(u), y = (int)floor(v);
     double fx = u-x, fy = v-y;

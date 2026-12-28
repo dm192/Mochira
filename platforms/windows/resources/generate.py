@@ -44,6 +44,8 @@ def generate(version):
     Path('build').mkdir(exist_ok=True)
     small = icon('tray', [16,20,24,32,40,48,64])
     icon('mochira', [16,20,24,32,40,48,64,128,256,512,1024], small)
+    # The C enum and every translation row share the first locale’s key order.
+    # Keep LANGS in the same order as the tray language IDs.
     loc = [json.loads((BASE/'locales'/f'{tag}.json').read_text(encoding='utf-8')) for tag in LANGS]
     lines = [f'#define VERSION L"{version}"', 'enum { '+', '.join('TXT_'+k for k in loc[0])+' };',
              'static const wchar_t *const text[5]['+str(len(loc[0]))+'] = {']

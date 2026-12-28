@@ -1,4 +1,4 @@
-"""Package only after the native and stock Shell have delivered identical events."""
+"""Compare widget delivery with stock Mutter, KWin or Xorg before packaging."""
 from pathlib import Path
 import hashlib
 import json
@@ -48,6 +48,8 @@ elif kind == 'kwin':
         sp.check_call(['bash', 'tests/kwin.sh', lib],
                       env=dict(env, ABI=str(abi), TEST_SCALE=scale, XCLIENT=client))
 else:
+    # Each patched session writes the event trace used by the very next
+    # stock run. Keep each pair together so both use the same client backend.
     for client in ('wayland', 'x11'):
         session = dict(env, ABI=str(abi), XCLIENT=client)
         sp.check_call(['bash','tests/wayland.sh',lib.parent], env=session)
@@ -92,7 +94,7 @@ Version: {version.replace('-dev','~dev')}+{kind}{t['requires'][package].split(':
 Architecture: {t['arch']}
 Depends: {package}{", libx11-6, libbsd0, libmd0" if kind == "xorg" else ""}
 Maintainer: Malsa <117713200+dm192@users.noreply.github.com>
-Description: Mochira native cursor feedback for {t['name']}
+Description: Mochira native cursor feedback for {t['name']}{' (experimental)' if t.get('experimental') else ''}
  Private backend enabled only by the matching session launcher.
 """)
     sp.check_call(['dpkg-deb','--root-owner-group','--build',base,deb])

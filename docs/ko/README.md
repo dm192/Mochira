@@ -8,6 +8,26 @@
 
 [GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
+## macOS 13+
+
+> **macOS 버전은 실험 단계입니다.** 클릭 강조만 사용하려면 커서 테마를 꺼 두세요.
+
+macOS 13은 최소 배포 대상입니다. 최초 이식 버전은 Apple Silicon 기반 macOS 27.2에서만 테스트했습니다. 이전 버전과 Intel 기기는 확인하지 않았습니다. 범용 DMG에 포함된 앱은 임시 서명되었으며 Apple 공증을 받지 않았습니다.
+
+사용자마다 한 인스턴스만 테마를 적용할 수 있습니다. 충돌하면 다른 인스턴스를 먼저 종료하세요. 메뉴 막대 앱이 비정상 종료되면 보조 프로세스가 복원을 시도하므로 강제 종료하지 마세요. 시스템 캐시 때문에 클릭 시 축소가 늦거나 보이지 않을 수 있습니다.
+
+Xcode 15 이상과 Python 3.10 이상 가상 환경에서 빌드합니다. 메뉴 막대에서 Mochira 커서 테마와 클릭 효과를 각각 켜고 끌 수 있습니다. 실험용 테마는 macOS 비공개 API로 복원할 수 있는 등록된 커서만 바꿉니다. 앱 자체 커서와 30프레임 무지개 커서는 유지됩니다. 작업 중 애니메이션은 한 바퀴에 24프레임, 792밀리초입니다. 테마를 끄거나 정상 종료하면 이전 커서가 복원됩니다. 강제 종료 후 필요하면 로그아웃하고 다시 로그인하세요.
+
+복원에 반복해서 실패하면 보조 프로세스가 남은 백업을 `recovery-v1.plist`에 저장합니다. 이 파일을 보관하세요. 테마를 다시 켜면 복원부터 재시도하며 복원을 확인할 수 없으면 테마가 꺼진 상태로 유지됩니다.
+
+```sh
+python3 -m pip install Pillow resvg-py
+python3 platforms/macos/build.py --dmg
+open dist/Mochira.app
+```
+
+`swift test --package-path platforms/macos`
+
 ## Windows x64
 
 Setup은 현재 사용자용입니다. 구성표 적용과 로그인 시 시작은 선택 사항입니다. 휴대용은 고정 폴더에 압축을 풀고 마우스 → 포인터에서 파일을 지정한 뒤 Mochira.exe를 실행합니다. 트레이 아이콘을 우클릭하면 버전, 언어, 자동 시작, 정보, 종료를 사용할 수 있습니다. 시스템 포인터를 유지한 채 시각 효과를 더합니다. 아이콘이 없다면 숨겨진 아이콘을 확인하십시오. 휴대용 이동이나 삭제 전 자동 시작을 끄고 종료한 뒤 다른 구성표를 선택하십시오. 설치판은 종료한 뒤 설정에서 제거합니다. 적용된 구성표가 그대로면 백업을 복원합니다.
@@ -19,6 +39,8 @@ Xcursor를 `~/.local/share/icons/`에 풀고 바탕 화면 설정에서 Mochira�
 Ubuntu 24.04에서는 GNOME Tweaks의 모양 → 커서에서 Mochira를 선택합니다. Kubuntu 24.04(Plasma 5.27)와 26.04(Plasma 6)에서는 시스템 설정에서 커서를 검색하고 Mochira를 선택한 뒤 적용합니다.
 
 ### X11 · Xorg (실험적)
+
+> **설치 전에 Ctrl+Alt+F3으로 텍스트 콘솔에 들어갈 수 있는지 확인하세요.** 모든 사용자가 공유하는 로그인 관리자 설정이 변경됩니다. 실물 GPU의 하드웨어 커서와 그래픽 로그인은 아직 검증되지 않았습니다. 로그인에 실패하면 Tools 디렉터리에서 `bash rollback.sh`를 실행하고 재부팅하세요.
 
 Xorg 패치는 왼쪽이나 오른쪽 버튼을 누르면 커서를 축소하고 드래그 중에 유지하며 마지막 버튼을 놓으면 복원합니다. X11 세션이 있는 테스트 기기에서만 사용하세요. XWayland 앱은 Mutter 또는 KWin을 사용합니다.
 
@@ -67,7 +89,7 @@ python3 scripts/build.py linux --list-targets
 python3 scripts/build.py linux --target auto --version 1.2.3
 ```
 
-`platforms/linux/compositors/`에 버전별 대상, 패치, 테스트, 복구 절차를 추가합니다. `platforms/linux/common/README.md`를 참고하여 격리 환경에서 위젯이 받은 클릭을 검증합니다. 5개 언어를 동기화하십시오. 이름이 x.y.z이고 태그가 x.y.z 또는 vx.y.z인 정식 Release를 게시하면 CI가 실행됩니다. macOS TODO는 관리자가 Mac을 가지고 있지 않아 보류 중입니다.
+`platforms/linux/compositors/`에 버전별 대상, 패치, 테스트, 복구 절차를 추가합니다. `platforms/linux/common/README.md`를 참고하여 격리 환경에서 위젯이 받은 클릭을 검증합니다. 5개 언어를 동기화하십시오. 이름이 x.y.z이고 태그가 x.y.z 또는 vx.y.z인 정식 Release를 게시하면 CI가 실행됩니다.
 
 ## 허락과 예시
 

@@ -74,6 +74,8 @@ begin
   Names := StringSplit(Keys, [','], stAll);
   Files := StringSplit('{#Roles}', [','], stAll);
   Scheme := '';
+  // A user can replace individual pointers without renaming the scheme.
+  // Restore only if every role still points at this installation.
   Active := True;
   for I := 0 to GetArrayLength(Names)-1 do begin
     Path := ExpandConstant('{app}\') + Files[I];
@@ -104,6 +106,7 @@ begin
     end;
     RegDeleteKeyIncludingSubkeys(HKCU, Saved);
   end else begin
+    // Keep the pre-install snapshot across upgrades and repairs.
     if not Backup then begin
       RegWriteStringValue(HKCU, Saved, 'Scheme', Previous);
       for I := 0 to GetArrayLength(Names)-1 do

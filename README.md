@@ -6,6 +6,11 @@
 
 Mochira brings an outlined pointer and 48 companion states to Linux and Windows. The waiting cursors animate at about 60 frames per second. Click feedback is optional and separate from the theme.
 
+## Experimental features
+
+- **macOS menu bar app** · The original port was tested on Apple silicon with macOS 27.2. The optional theme uses private APIs, and press scaling can be unreliable. The highlight works independently. See the [build and recovery guide](docs/en/README.md#macos-13).
+- **Native X11 feedback** · The [Xorg installer](platforms/linux/compositors/xorg/README.md) changes login manager settings for all users. Test on a machine with text console access. The standalone Xcursor theme needs no server changes. XWayland uses Mutter or KWin.
+
 ## Choose a [release download](https://github.com/dm192/Osu-Outline-Complete/releases)
 
 | Platform | Files | What to expect |
@@ -16,7 +21,7 @@ Mochira brings an outlined pointer and 48 companion states to Linux and Windows.
 | Kubuntu 24.04 / 26.04 amd64 Plasma Wayland | Matching KWin .deb and Tools.tar.gz | Native press, hold and release on the listed KWin versions |
 | Developers | Matching Source.tar.xz | Patched compositor source and build instructions |
 
-Read the localized guide above before installing. Native X11 feedback is [experimental](platforms/linux/compositors/xorg/README.md) and excluded from releases. XWayland applications use the Wayland backend. macOS is on hold because the maintainer has no Mac to test on.
+Read the localized guide above before installing. Experimental targets are excluded from release builds.
 
 ## Rights and contributions
 

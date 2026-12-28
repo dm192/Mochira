@@ -7,6 +7,8 @@ dir=/usr/lib/mochira-xorg
 if [ -x /usr/lib/xorg/Xorg.wrap ]; then
     exec /usr/lib/xorg/Xorg.wrap "$@"
 fi
+# Check on every login because apt can update the system server and
+# its modules while the private executable remains installed.
 if [ -x "$dir/Xorg" ] && [ -r "$dir/version" ] &&
    [ "$(dpkg-query -W -f='${db:Status-Status} ${Version}' xserver-xorg-core 2>/dev/null)" = "installed $(cat "$dir/version")" ] &&
    (cd "$dir" && sha256sum --check --status Xorg.sha256); then

@@ -13,6 +13,8 @@ reload() {
 case ${1:-} in
     disable)
         [[ -f $state ]] || exit 0
+        # Only remove the drop-in recorded by activation. A matching filename
+        # under the other login manager may belong to the administrator.
         manager=$(cat "$state")
         [[ $manager == gdm || $manager == sddm ]] || exit 1
         path=${!manager}

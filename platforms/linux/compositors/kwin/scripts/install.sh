@@ -8,6 +8,7 @@ state="$config/mochira-kwin"
 drop="$config/systemd/user/$UNIT.d/80-mochira.conf"
 if [[ ${1:-} == --rollback ]]; then
     [[ -f "$state/installed" ]] || { echo 'No saved installation'; exit 1; }
+    # The saved copy identifies our override. Leave later user edits intact.
     if [[ -e "$drop" ]]; then
         cmp "$drop" "$state/override.conf"
         mv "$drop" "$state/disabled.conf"

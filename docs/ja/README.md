@@ -8,6 +8,26 @@
 
 [GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
+## macOS 13+
+
+> **macOS 版は実験段階です。** クリックの強調表示だけを使う場合はテーマをオフのままにしてください。
+
+macOS 13 は最小デプロイ対象です。初期移植版の動作確認は Apple シリコンの macOS 27.2 のみです。旧バージョンと Intel 実機は未確認です。ユニバーサル DMG 内のアプリはアドホック署名で、Apple の公証を受けていません。
+
+同じユーザーが同時にテーマを適用できるのは 1 インスタンスのみです。競合時はもう一方を終了してください。メニューバーアプリが異常終了するとヘルパーが復元を試みます。ヘルパーは強制終了しないでください。システムのキャッシュにより押下時の縮小が遅れたり見えなかったりします。
+
+Xcode 15 以上と Python 3.10 以上の仮想環境でビルドします。メニューバーから Mochira カーソルとクリック効果を個別に切り替えられます。試験的なテーマは macOS の非公開 API で復元可能な登録済みカーソルのみを変更します。独自描画カーソルと 30 フレームのビーチボールは対象外です。処理中のアニメーションは 1 周 792 ミリ秒、24 フレームです。テーマをオフにするか通常終了すると元に戻ります。強制終了後に必要なら再ログインしてください。
+
+復元に繰り返し失敗すると、ヘルパーは未復元のバックアップを `recovery-v1.plist` に保存します。このファイルは削除しないでください。テーマを再度オンにすると先に復元を試み、復元を確認できない場合はオフのままにします。
+
+```sh
+python3 -m pip install Pillow resvg-py
+python3 platforms/macos/build.py --dmg
+open dist/Mochira.app
+```
+
+`swift test --package-path platforms/macos`
+
 ## Windows x64
 
 Setup は現在のユーザー用です。配色の適用とサインイン時の起動は任意です。ポータブル版は固定フォルダーに展開し、マウス → ポインターでファイルを指定し Mochira.exe を起動します。トレイを右クリックするとバージョン、言語、自動起動、情報、終了を選べます。システムポインターを表示したまま視覚効果を加えます。見当たらなければ隠れたアイコンを確認します。移動や削除の前に自動起動を解除し、終了して別の配色に切り替えます。インストール版は終了後に設定から削除します。配色が変更されず有効ならバックアップを復元します。
@@ -19,6 +39,8 @@ Xcursor を `~/.local/share/icons/` に展開しデスクトップ設定で Moch
 Ubuntu 24.04 では GNOME Tweaks の「外観 → カーソル」で Mochira を選択します。Kubuntu 24.04（Plasma 5.27）と 26.04（Plasma 6）ではシステム設定で「カーソル」を検索し、Mochira を選んで適用します。
 
 ### X11 · Xorg (実験的)
+
+> **インストール前に Ctrl+Alt+F3 でテキストコンソールに入れることを確認してください。** 全ユーザー共通のログインマネージャー設定が変更されます。実機の GPU カーソルとログインは未検証です。画面からログインできない場合は Tools ディレクトリで `bash rollback.sh` を実行し、再起動してください。
 
 Xorg パッチで左右いずれかのボタンを押すとカーソルが縮小し、ドラッグ中も維持され、両方を離すと戻ります。既存の X11 セッションがあるテスト機でのみ使用してください。XWayland には Mutter または KWin を使用します。
 
@@ -67,7 +89,7 @@ python3 scripts/build.py linux --list-targets
 python3 scripts/build.py linux --target auto --version 1.2.3
 ```
 
-`platforms/linux/compositors/` に版別の対象、パッチ、試験、復旧処理を追加します。`platforms/linux/common/README.md` を参照し、隔離環境でウィジェットが受け取るクリックを検証します。5 言語を同期してください。名前 x.y.z と対応タグ x.y.z または vx.y.z の正式 Release 公開で CI が動きます。macOS TODO は管理者が Mac を所有していないため保留中です。
+`platforms/linux/compositors/` に版別の対象、パッチ、試験、復旧処理を追加します。`platforms/linux/common/README.md` を参照し、隔離環境でウィジェットが受け取るクリックを検証します。5 言語を同期してください。名前 x.y.z と対応タグ x.y.z または vx.y.z の正式 Release 公開で CI が動きます。
 
 ## 許諾と例
 

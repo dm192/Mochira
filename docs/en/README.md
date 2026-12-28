@@ -8,6 +8,26 @@ Compare the file digest with SHA256SUMS on the same Release. The 49 states inclu
 
 [GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
+## macOS 13+
+
+> **Experimental macOS app.** The system theme is optional. Leave it off to use only the click highlight.
+
+macOS 13 is the deployment target. The original port was tested on Apple silicon with macOS 27.2. Older systems and Intel hardware remain unverified. The universal DMG contains an ad hoc signed app without Apple notarization.
+
+Only one copy per user can apply a theme. Close the other copy before retrying. The helper attempts restoration if the menu app crashes. Avoid force-quitting the helper. Native press scaling may be delayed or invisible because of system caching.
+
+Use Xcode 15+ and Python 3.10+ in a virtual environment. In the menu bar, toggle Mochira cursors and click feedback independently. The experimental theme uses private macOS APIs and only changes registered roles it can restore. Custom cursors and the 30-frame beach ball retain their own appearance. Busy animations use 24 frames per 792 ms. Disable the theme or quit normally to restore the previous cursors. After a forced quit, sign out and back in if necessary.
+
+If restoration keeps failing, the helper saves pending backups in `recovery-v1.plist`. Keep this file. Enabling the theme again retries recovery before applying new cursors. If recovery cannot be verified, the theme stays off.
+
+```sh
+python3 -m pip install Pillow resvg-py
+python3 platforms/macos/build.py --dmg
+open dist/Mochira.app
+```
+
+`swift test --package-path platforms/macos`
+
 ## Windows x64
 
 Run Setup for your account. Applying the scheme and starting at sign-in are optional. For portable use, extract the ZIP to a permanent folder, assign cursor files in Mouse → Pointers and run Mochira.exe. Right-click the tray icon for version, language, startup, About and Exit. The app adds visual feedback without replacing the system pointer. If the tray icon is missing, check hidden icons. Before moving or deleting a portable copy, turn off startup, exit and select another scheme. Exit before uninstalling Setup through Settings. An unchanged active scheme is restored from backup.
@@ -19,6 +39,8 @@ Extract the Xcursor archive under `~/.local/share/icons/` and choose Mochira in 
 On Ubuntu 24.04, select Mochira in GNOME Tweaks under Appearance → Cursor. On Kubuntu 24.04 (Plasma 5.27) and 26.04 (Plasma 6), open System Settings, search for Cursors, select Mochira and apply.
 
 ### X11 · Xorg (Experimental)
+
+> **Before installing** make sure you can reach a text console (Ctrl+Alt+F3). The installer changes the login manager for all users. Physical GPU cursors and real logins still need testing. If graphical login fails, run `bash rollback.sh` from the Tools directory and reboot.
 
 The Xorg patch shrinks the cursor on left or right press, holds during a drag and restores it after the last release. Use only on a test machine with an existing X11 session. XWayland uses Mutter or KWin.
 
@@ -67,7 +89,7 @@ python3 scripts/build.py linux --list-targets
 python3 scripts/build.py linux --target auto --version 1.2.3
 ```
 
-Add versioned targets, patches, tests and rollback under `platforms/linux/compositors/`. See `platforms/linux/common/README.md`. Test clicks delivered to real widgets in isolation. Keep all five languages synchronized. Publishing a stable Release named x.y.z with matching tag x.y.z or vx.y.z triggers CI. macOS TODO is pending because the maintainer has no Mac.
+Add versioned targets, patches, tests and rollback under `platforms/linux/compositors/`. See `platforms/linux/common/README.md`. Test clicks delivered to real widgets in isolation. Keep all five languages synchronized. Publishing a stable Release named x.y.z with matching tag x.y.z or vx.y.z triggers CI.
 
 ## Rights and examples
 

@@ -29,6 +29,8 @@ def digest(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+# Both mirrors and cache hits must match the pinned source set. The
+# snapshot is a fallback when Ubuntu retires a particular update.
 for name, expected in t['sha256'].items():
     path = cache/name
     if not path.exists():
@@ -84,6 +86,8 @@ else:
     sp.check_call(['ninja','-C',work/'b','-j',jobs,f'src/{lib}.0.0'])
     shutil.copy2(work/'b/src'/lib,dest)
     triplet = sp.check_output(['dpkg-architecture','-qDEB_HOST_MULTIARCH'],text=True).strip()
+    # Moving libmutter away from its build tree breaks relative lookups for
+    # private dependencies. Resolve them from the matching distro ABI directory.
     sp.check_call(['patchelf','--force-rpath','--set-rpath',f'/usr/lib/{triplet}/mutter-{abi}',dest])
 if backend.name != 'xorg':
     sp.check_call(['strip','--strip-unneeded',dest])

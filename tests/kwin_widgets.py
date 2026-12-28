@@ -120,6 +120,8 @@ wait(300)
 send('mouseup', 1)
 wait(200)
 print('GTK:', len(events), events.count(('click', 1)))
+# The drag leaves the button before release. It contributes a press
+# and release to the gesture log but no extra button activation.
 assert events.count(('click', 1)) == 61
 assert events.count(('pressed', 1)) == events.count(('released', 1)) == 62
 assert events.count(('pressed', 3)) == events.count(('released', 3)) == 1

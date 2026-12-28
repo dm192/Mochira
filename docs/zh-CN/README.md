@@ -8,6 +8,26 @@
 
 [GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
+## macOS 13+
+
+> **macOS 版处于实验阶段。** 如果只需要点击高亮，可以保持系统光标主题关闭。
+
+macOS 13 是最低部署目标。原始移植版仅在 Apple 芯片的 macOS 27.2 上实测，早期系统和 Intel 设备尚未验证。通用 DMG 中的应用使用临时签名，未经 Apple 公证。
+
+同一用户只能有一个实例应用主题。遇到冲突请先退出另一实例。菜单栏应用崩溃时，辅助进程会尝试恢复原光标，请勿强制结束辅助进程。系统缓存可能导致按下缩小延迟或不可见。
+
+使用 Xcode 15 或更高版本和 Python 3.10 或更高版本，在虚拟环境中构建。菜单栏中的「Mochira 光标主题」和「点击反馈」可以独立开关。实验性主题通过 macOS 私有接口替换已登记且能恢复的系统光标。应用自绘光标和 30 帧系统彩球保留原样。忙碌动画每圈 24 帧，耗时 792 毫秒。关闭主题或正常退出即可恢复之前的光标。强制退出后如有残留，请注销并重新登录。
+
+多次恢复失败后，辅助进程会将未恢复的备份保存到 `recovery-v1.plist`。请保留该文件。重新启用主题时会先重试恢复，无法确认恢复结果时主题将保持关闭。
+
+```sh
+python3 -m pip install Pillow resvg-py
+python3 platforms/macos/build.py --dmg
+open dist/Mochira.app
+```
+
+`swift test --package-path platforms/macos`
+
 ## Windows x64
 
 运行安装器即可为当前用户安装。应用方案和开机自启均可选。便携版请解压到固定目录，在“鼠标 → 指针”中指定文件，再运行 Mochira.exe。右键托盘图标可查看版本、切换语言和自启、打开关于或退出。程序叠加视觉反馈，系统指针保持可见。找不到图标时检查隐藏区域。移动或删除便携版前先关闭自启、退出并切换方案。安装版先退出再从设置卸载，仍完整使用本方案时会恢复备份。
@@ -19,6 +39,8 @@
 Ubuntu 24.04 可在 GNOME 优化工具的“外观 → 光标”中选择 Mochira。Kubuntu 24.04（Plasma 5.27）和 26.04（Plasma 6）请在系统设置中搜索“光标”，选择 Mochira 并应用。
 
 ### X11 · Xorg (实验性)
+
+> **安装前请确认能通过 Ctrl+Alt+F3 进入文本控制台。** 安装会改动所有用户共用的登录管理器配置，真实显卡硬件光标和图形登录流程仍待验证。若无法图形登录，请在 Tools 目录运行 `bash rollback.sh` 后重启。
 
 Xorg 补丁让光标在按下左键或右键时缩小，拖动时保持，最后一个键松开后恢复。仅在已有 X11 会话的测试机上使用。XWayland 应用沿用 Mutter 或 KWin。
 
@@ -67,7 +89,7 @@ python3 scripts/build.py linux --list-targets
 python3 scripts/build.py linux --target auto --version 1.2.3
 ```
 
-在 `platforms/linux/compositors/` 下按版本添加目标、补丁、测试和回滚方案。参阅 `platforms/linux/common/README.md`。在隔离环境统计真实控件收到的点击。同步维护五种语言。手动发布名称为 x.y.z、标签为 x.y.z 或 vx.y.z 的正式 Release 会触发 CI。macOS TODO 暂缓，因为维护者没有 Mac 电脑。
+在 `platforms/linux/compositors/` 下按版本添加目标、补丁、测试和回滚方案。参阅 `platforms/linux/common/README.md`。在隔离环境统计真实控件收到的点击。同步维护五种语言。手动发布名称为 x.y.z、标签为 x.y.z 或 vx.y.z 的正式 Release 会触发 CI。
 
 ## 许可与示例
 
