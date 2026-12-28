@@ -40,6 +40,31 @@ jobs:
         run: |
           set -euxo pipefail
           swift test --package-path platforms/macos
+      - name: Inspect native animation round-trip (diagnostic-only instrumentation)
+        if: ${{ !cancelled() }}
+        working-directory: candidate
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("platforms/macos/Tests/RegistryTests.swift")
+          s = p.read_text()
+          needle = '            XCTAssertTrue(cursor.matches(actual), asset)'
+          diag = r'''            if !cursor.matches(actual) {
+                          print("DIAGNOSTIC \(asset): requested size=\(cursor.size) hot=\(cursor.hot) frames=\(cursor.frames) duration=\(String(format: "%.17g", cursor.duration)) reps=\(cursor.images.count)")
+                          print("DIAGNOSTIC \(asset): returned  size=\(actual.size) hot=\(actual.hot) frames=\(actual.frames) duration=\(String(format: "%.17g", actual.duration)) reps=\(actual.images.count)")
+                          print("DIAGNOSTIC \(asset): requested dimensions=\(cursor.images.map { "\($0.width)x\($0.height)" }); returned dimensions=\(actual.images.map { "\($0.width)x\($0.height)" })")
+                          for (idx, pair) in zip(cursor.images, actual.images).enumerated() {
+                              let a = CursorImage.pixels(pair.0), b = CursorImage.pixels(pair.1)
+                              let differences = zip(a, b).filter { $0.0 != $0.1 }.count
+                              print("DIAGNOSTIC \(asset) rep \(idx): bytes=\(a.count)/\(b.count) mismatches=\(differences) identical=\(a == b)")
+                          }
+                      }
+          '''
+          assert s.count(needle) == 1
+          p.write_text(s.replace(needle, diag + needle))
+          PY
+          git diff -- platforms/macos/Tests/RegistryTests.swift
+          swift test --package-path platforms/macos --filter RegistryTests.testLocalRegistration
       - name: Run repository consistency checks
         if: ${{ !cancelled() }}
         working-directory: candidate
