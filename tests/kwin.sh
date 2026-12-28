@@ -25,6 +25,7 @@ for mode in stock native; do
 python3 tests/xcursor.py
 extra=()
 if [[ $MODE == native ]]; then
+    mkdir -p "$HOME/.config/mochira-kwin"
     extra=("LD_LIBRARY_PATH=$(dirname "$LIB")" MOCHIRA_KWIN=1 KWIN_FORCE_SW_CURSOR=1)
 fi
 install -m755 /usr/bin/kwin_wayland "$HOME/kwin_wayland"
@@ -50,6 +51,7 @@ done
 test -S "$HOME/wayland-test"
 if [[ $MODE == native ]]; then
     grep -Fq "$LIB" "/proc/$pid/maps"
+    bash tests/feedback-control.sh kwin "$pid"
 else
     if grep -Fq "$LIB" "/proc/$pid/maps"; then exit 1; fi
 fi

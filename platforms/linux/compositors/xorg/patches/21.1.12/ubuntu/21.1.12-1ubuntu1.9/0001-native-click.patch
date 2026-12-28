@@ -55,15 +55,17 @@
  } miPointerRec, *miPointerPtr;
  
  DevPrivateKeyRec miPointerScreenKeyRec;
-@@ -119,6 +125,7 @@
+@@ -119,6 +125,9 @@
  {
      miPointerScreenPtr pScreenPriv;
  
++    /* Runtime control is scoped to the login's selection owner. */
++    MakeAtom("_MOCHIRA_XORG_CONTROL_V1", sizeof("_MOCHIRA_XORG_CONTROL_V1") - 1, TRUE);
 +    MakeAtom("_MOCHIRA_XORG_V1", sizeof("_MOCHIRA_XORG_V1") - 1, TRUE);
      if (!dixRegisterPrivateKey(&miPointerScreenKeyRec, PRIVATE_SCREEN, 0))
          return FALSE;
  
-@@ -314,7 +321,7 @@
+@@ -314,7 +323,7 @@
  
      SetupScreen(pScreen);
  
@@ -72,7 +74,7 @@
      if (!pPointer)
          return FALSE;
  
-@@ -356,7 +363,10 @@
+@@ -356,7 +365,10 @@
          return;
  
      (*pScreenPriv->spriteFuncs->DeviceCursorCleanup) (pDev, pScreen);
@@ -84,7 +86,7 @@
      dixSetPrivate(&pDev->devPrivates, miPointerPrivKey, NULL);
  }
  
-@@ -414,6 +424,140 @@
+@@ -414,6 +426,140 @@
      }
  }
  
@@ -143,7 +145,7 @@
 +    }
 +    else {
 +        if (p->held && p->tint == 1)
-+            return 250;
++            return 32;
 +        pulseSample(p, now);
 +    }
 +    p->repaint = TRUE;

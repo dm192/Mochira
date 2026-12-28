@@ -35,7 +35,12 @@ extension ThemeSession {
         }
 
         do {
-            if let theme { try theme.apply(CursorCatalog.load(), points: points) }
+            if let theme {
+                let catalog = DesktopService.active
+                    ? try PropertyListDecoder().decode(CursorCatalog.self, from: Data(contentsOf: DesktopService.catalog))
+                    : try CursorCatalog.load()
+                try theme.apply(catalog, points: points)
+            }
             switch route {
             case .native: try report(.native)
             case .image: try report(.image)

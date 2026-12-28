@@ -6,6 +6,10 @@
 
 Mochira brings an outlined pointer and 48 companion states to Linux and Windows. The waiting cursors animate at about 60 frames per second. Click feedback is optional and separate from the theme.
 
+## [Mochira desktop preview](apps/mochira/README.md)
+
+The Flutter app previews, installs and restores the bundled theme. Click feedback runs independently in a Windows or macOS user service, or through a matching Linux patch. Build on the target system with Flutter 3.32.8 and `python3 scripts/build.py desktop`. Preview packages are separate from release downloads.
+
 ## Experimental features
 
 - **macOS menu bar app** · The original port was tested on Apple silicon with macOS 27.2. Automatic mode currently highlights clicks. Try experimental press, drag and release scaling by enabling the private-API theme and selecting Theme image. System caching can hide the effect. See the [build and recovery guide](docs/en/README.md#macos-13).

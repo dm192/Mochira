@@ -1,19 +1,22 @@
 --- a/src/scene/cursoritem.h
 +++ b/src/scene/cursoritem.h
-@@ -7,6 +7,8 @@
+@@ -7,6 +7,9 @@
  #pragma once
  
  #include "scene/item.h"
++#include <QFileSystemWatcher>
 +#include <QElapsedTimer>
 +#include <QTimer>
  
  namespace KWin
  {
-@@ -24,6 +26,14 @@
+@@ -24,6 +27,16 @@
  
  private:
      void refresh();
 +    void animate();
++    QFileSystemWatcher m_control;
++    bool m_enabled = true;
 +    QTimer m_frame;
 +    QElapsedTimer m_clock;
 +    unsigned m_buttons = 0;
@@ -26,28 +29,54 @@
  
 --- a/src/scene/cursoritem.cpp
 +++ b/src/scene/cursoritem.cpp
-@@ -6,6 +6,12 @@
+@@ -6,6 +6,16 @@
  
  #include "scene/cursoritem.h"
  #include "cursor.h"
 +#include "input.h"
 +#include "composite.h"
 +#include "scene/workspacescene.h"
++#include <QCoreApplication>
++#include <QFile>
++#include <QSaveFile>
++#include <QStandardPaths>
 +#include <QPainter>
 +#include <cmath>
 +#include <linux/input-event-codes.h>
  #include "cursorsource.h"
  #include "scene/imageitem.h"
  #include "scene/itemrenderer.h"
-@@ -22,6 +28,40 @@
+@@ -22,6 +32,62 @@
  {
      refresh();
      connect(Cursors::self(), &Cursors::currentCursorChanged, this, &CursorItem::refresh);
 +    if (qEnvironmentVariableIsSet("MOCHIRA_KWIN") && input()) {
++        // Watch the directory so atomic replacement and deletion both work.
++        const QString directory = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/mochira-kwin");
++        const auto reload = [this, directory]() {
++            m_enabled = !QFile::exists(directory + QStringLiteral("/feedback.off"));
++            if (!m_enabled && (m_buttons || m_frame.isActive())) {
++                m_frame.stop();
++                m_buttons = 0;
++                m_scale = 1;
++                m_tint = 0;
++                refresh();
++            }
++            const auto path = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)
++                + QStringLiteral("/mochira-kwin-") + QString::number(QCoreApplication::applicationPid());
++            QSaveFile ack(path);
++            if (ack.open(QIODevice::WriteOnly) && ack.write(m_enabled ? "1" : "0", 1) == 1) {
++                ack.commit();
++            }
++        };
++        if (m_control.addPath(directory)) {
++            connect(&m_control, &QFileSystemWatcher::directoryChanged, this, reload);
++            reload();
++        }
 +        m_frame.setTimerType(Qt::PreciseTimer);
 +        connect(&m_frame, &QTimer::timeout, this, &CursorItem::animate);
 +        connect(input(), &InputRedirection::pointerButtonStateChanged, this, [this](uint32_t button, InputRedirection::PointerButtonState state) {
-+            if (button != BTN_LEFT && button != BTN_RIGHT) {
++            if (!m_enabled || (button != BTN_LEFT && button != BTN_RIGHT)) {
 +                return;
 +            }
 +            const unsigned bit = button == BTN_LEFT ? 1 : 2;
@@ -80,7 +109,7 @@
  }
  
  CursorItem::~CursorItem()
-@@ -31,6 +71,34 @@
+@@ -31,6 +97,34 @@
  void CursorItem::refresh()
  {
      const CursorSource *source = Cursors::self()->currentCursor()->source();

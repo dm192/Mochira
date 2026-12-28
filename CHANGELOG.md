@@ -1,5 +1,7 @@
 # Unreleased
 
+- Add a Flutter desktop preview, native user services and live Linux feedback controls.
+
 - Add macOS click animation modes, Retina theme matching and a standalone scale probe. Native scaling remains disabled pending hardware verification.
 - Recover partially written macOS cursors and save unresolved backups for the next theme session.
 - Experimental macOS menu bar app with a reversible cursor theme, passive click feedback and five languages.

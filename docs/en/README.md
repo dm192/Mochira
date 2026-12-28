@@ -8,6 +8,12 @@ Compare the file digest with SHA256SUMS on the same Release. The 49 states inclu
 
 [GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
+## [Mochira desktop preview](../../apps/mochira/README.md)
+
+Preview, install and apply the bundled theme. Restore your previous theme before removal. Start the service separately for click feedback. Closing the window leaves it running. On macOS start the service before theme installation. Stopping it restores the pointer. Linux needs a matching patched compositor for live feedback controls. Installation and rollback still use the scripts below.
+
+Flutter 3.32.8 · `python3 scripts/build.py desktop` · `dist/preview`
+
 ## macOS 13+
 
 > **Experimental macOS app.** The system theme is optional. Leave it off to use only the click highlight.

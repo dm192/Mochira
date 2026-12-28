@@ -4,6 +4,54 @@ import ServiceManagement
 import Feedback
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var controller: Controller?
+    private var themeReady = false
+
+    private func request(_ op: String, _ args: Controller.Object) throws -> Controller.Object {
+        guard !quitting else { throw ThemeError.busy }
+        let catalog = DesktopService.catalog
+        switch op {
+        case "status": break
+        case "install":
+            guard !FileManager.default.fileExists(atPath: catalog.path),
+                  let source = Bundle.main.url(forResource: "Cursors", withExtension: "plist")
+            else { throw ThemeError.invalid }
+            _ = try CursorCatalog.load()
+            try FileManager.default.copyItem(at: source, to: catalog)
+        case "apply":
+            guard let size = args["size"] as? Int, Preferences.sizes.contains(size),
+                  FileManager.default.fileExists(atPath: catalog.path) else { throw ThemeError.invalid }
+            updating = true
+            prefs.size = size
+            updating = false
+            prefs.theme = true
+        case "restore": prefs.theme = false
+        case "uninstall":
+            guard !prefs.theme, !themeReady, theme == nil,
+                  let source = Bundle.main.url(forResource: "Cursors", withExtension: "plist"),
+                  FileManager.default.contentsEqual(atPath: source.path, andPath: catalog.path)
+            else { throw ThemeError.busy }
+            try FileManager.default.removeItem(at: catalog)
+        case "enable", "disable": prefs.feedback = op == "enable"
+        case "autoOn", "autoOff": setLogin(op == "autoOn")
+        case "options":
+            guard args.count == 1 else { throw ThemeError.invalid }
+            if let raw = args["mode"] as? String, let mode = AnimationMode(rawValue: raw) {
+                prefs.animationMode = mode
+            } else if let speed = args["speed"] as? Double, (0.5...2).contains(speed) {
+                prefs.speed = speed
+            } else if let intensity = args["intensity"] as? Double, (0...1).contains(intensity) {
+                prefs.intensity = intensity
+            } else if let rgb = args["rgb"] as? Int, (0...0xffffff).contains(rgb) {
+                prefs.rgb = rgb
+            } else { throw ThemeError.invalid }
+        case "stop":
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { NSApp.terminate(nil) }
+        default: throw ThemeError.invalid
+        }
+        return prefs.desktopStatus(running: true, active: themeReady)
+    }
+
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let prefs = Preferences()
     private let overlay = Overlay()
@@ -19,6 +67,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var updating = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if DesktopService.active {
+            do {
+                controller = try Controller { [weak self] op, args in
+                    guard let self else { throw ThemeError.unavailable }
+                    return try self.request(op, args)
+                }
+            } catch {
+                NSApp.terminate(nil)
+                return
+            }
+        }
         let icon = NSImage(named: "tray") ?? NSImage(systemSymbolName: "cursorarrow", accessibilityDescription: "Mochira")
         icon?.size = NSSize(width: 18, height: 18)
         status.button?.image = icon
@@ -92,9 +151,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard prefs.theme || route == .native || recover else { return }
         do {
             theme = try ThemeSession(points: prefs.theme ? prefs.size : 0, mode: mode,
-                                     status: { [weak self] in self?.prefs.animationStatus = $0 }) { [weak self] error in
+                                     status: { [weak self] state in
+                self?.prefs.animationStatus = state
+                self?.themeReady = self?.prefs.theme == true
+            }) { [weak self] error in
                 guard let self else { return }
                 self.theme = nil
+                self.themeReady = false
                 if self.quitting {
                     if let error { self.showError("themeError", error) }
                     NSApp.reply(toApplicationShouldTerminate: true)
@@ -126,6 +189,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         menu.addItem(withTitle: "Mochira " + version + " · " + prefs.text("macExperimental"),
                      action: nil, keyEquivalent: "")
+        if DesktopService.active {
+            _ = add("settings", #selector(openDesktop), ",")
+            add("feedback", #selector(toggleFeedback)).state = prefs.feedback ? .on : .off
+            _ = add("quit", #selector(quit), "q")
+            status.menu = menu
+            return
+        }
         add("cursors", #selector(toggleTheme)).state = prefs.theme ? .on : .off
         add("feedback", #selector(toggleFeedback)).state = prefs.feedback ? .on : .off
         _ = add("settings", #selector(openSettings), ",")
@@ -137,6 +207,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         _ = add("quit", #selector(quit), "q")
         status.menu = menu
+    }
+
+    @objc private func openDesktop() {
+        // The service is embedded at Contents/Helpers/MochiraService.app.
+        let desktop = Bundle.main.bundleURL.deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        NSWorkspace.shared.openApplication(at: desktop, configuration: .init(), completionHandler: nil)
     }
 
     @objc private func toggleTheme() { prefs.theme.toggle() }
@@ -275,6 +352,12 @@ if CommandLine.arguments.dropFirst().first == "--theme-session" {
         exit(1)
     }
 }
+if DesktopService.active && CommandLine.arguments.dropFirst().first == "--inspect" {
+    let result = Preferences().desktopStatus(running: false, active: false)
+    FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: result))
+    exit(0)
+}
+DesktopService.migrate()
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

@@ -53,6 +53,7 @@ if [[ $XCLIENT == x11 ]]; then
     export DISPLAY=${inner[0]} XAUTHORITY=${inner[1]} GDK_BACKEND=x11 XCURSOR_THEME=Mochira XCURSOR_SIZE=24
     xdpyinfo | grep -w XWAYLAND >/dev/null
 fi
+if [[ -n "$NATIVE" ]]; then bash tests/feedback-control.sh mutter "$shell"; fi
 timeout 180 python3 -u tests/widgets.py
 kill "$shell"
 wait "$shell" || true

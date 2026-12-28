@@ -62,10 +62,16 @@ def package_dmg(version):
 
 
 def main():
+    global APP, CONTENTS, RES
     parser = argparse.ArgumentParser()
     parser.add_argument('--version', default='0.0.1')
     parser.add_argument('--dmg', action='store_true')
+    parser.add_argument('--service', action='store_true')
     args = parser.parse_args()
+    if args.service:
+        APP = ROOT / 'dist/preview/service/MochiraService.app'
+        CONTENTS = APP / 'Contents'
+        RES = CONTENTS / 'Resources'
     if not re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+', args.version):
         parser.error('Expected x.y.z')
     print("Experimental macOS build. The app uses ad hoc signing without Apple notarization.")
@@ -90,6 +96,8 @@ def main():
                 CFBundleDevelopmentRegion='en', CFBundleIconFile='Mochira',
                 LSMinimumSystemVersion='13.0', LSUIElement=True, NSPrincipalClass='NSApplication',
                 NSHumanReadableCopyright='© 2026 Malsa (dm192) and contributors')
+    if args.service:
+        info.update(CFBundleName='MochiraService', CFBundleIdentifier='io.github.dm192.Mochira.Service')
     (CONTENTS / 'Info.plist').write_bytes(plistlib.dumps(info))
     resources()
     run('codesign', '--force', '--sign', '-', APP)

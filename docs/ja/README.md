@@ -8,6 +8,12 @@
 
 [GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
+## [Mochira デスクトッププレビュー](../../apps/mochira/README.md)
+
+内蔵テーマのプレビュー、インストール、適用ができます。削除前に元のテーマに戻してください。クリック効果のサービスはウィンドウを閉じても動作します。macOS ではテーマのインストール前にサービスを起動し、停止するとカーソルが元に戻ります。Linux で効果を即時に切り替えるには対応する新版パッチが必要です。導入と復元には下記スクリプトを使用します。
+
+Flutter 3.32.8 · `python3 scripts/build.py desktop` · `dist/preview`
+
 ## macOS 13+
 
 > **macOS 版は実験段階です。** クリックの強調表示だけを使う場合はテーマをオフのままにしてください。

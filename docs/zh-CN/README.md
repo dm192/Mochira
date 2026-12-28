@@ -8,6 +8,12 @@
 
 [GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
+## [Mochira 桌面预览版](../../apps/mochira/README.md)
+
+可预览、安装和应用内置指针主题，卸载前先恢复原方案。点击反馈由独立服务管理，关闭主窗口后服务继续运行。macOS 安装主题前须启动服务，停止服务会恢复原光标。Linux 仅在已加载匹配的新补丁时支持即时开关反馈，补丁安装和回滚仍使用下方脚本。
+
+Flutter 3.32.8 · `python3 scripts/build.py desktop` · `dist/preview`
+
 ## macOS 13+
 
 > **macOS 版处于实验阶段。** 如果只需要点击高亮，可以保持系统光标主题关闭。

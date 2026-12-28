@@ -8,6 +8,12 @@
 
 [GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
+## [Mochira 桌面預覽版](../../apps/mochira/README.md)
+
+可預覽、安裝及套用內建游標主題，移除前請先還原原有配置。點擊回饋由獨立服務管理，關閉主視窗後繼續執行。macOS 安裝主題前須啟動服務，停止時會還原游標。Linux 須載入相符的新修補程式才能即時切換回饋，安裝及回復仍使用下方指令碼。
+
+Flutter 3.32.8 · `python3 scripts/build.py desktop` · `dist/preview`
+
 ## macOS 13+
 
 > **macOS 版仍在實驗階段。** 若只需點擊醒目提示，可保持系統游標主題關閉。

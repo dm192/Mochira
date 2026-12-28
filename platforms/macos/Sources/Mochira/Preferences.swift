@@ -52,6 +52,16 @@ final class Preferences: ObservableObject {
         refreshLogin()
     }
 
+    func desktopStatus(running: Bool, active: Bool) -> [String: Any] {
+        refreshLogin()
+        let installed = FileManager.default.fileExists(atPath: DesktopService.catalog.path)
+        return ["protocol": 1, "running": running, "enabled": running && feedback,
+                "auto": login, "active": active, "installed": installed, "managed": installed,
+                "canApply": installed, "canRestore": active, "size": size, "sizes": Self.sizes,
+                "mode": animationMode.rawValue, "effective": statusText, "intensity": intensity,
+                "speed": speed, "rgb": rgb]
+    }
+
     func refreshLogin() {
         login = SMAppService.mainApp.status == .enabled
     }

@@ -36,6 +36,13 @@ for tag in langs:
         assert key in messages, (tag, key)
     assert all(marker in messages[key] for key in ('native', 'image')), tag
     assert messages['animationMode'] in guide and '90%' in guide, tag
+    for key in ('home', 'themes', 'service', 'install', 'useTheme', 'restore', 'uninstall',
+                'installed', 'absent', 'active', 'running', 'stopped', 'run', 'stop', 'restart',
+                'appearance', 'light', 'dark', 'tryHere', 'patch', 'patchHint', 'compatible',
+                'unsupported', 'macStop', 'confirm', 'cancel', 'refresh', 'sizePx', 'guide',
+                'requiresService', 'managedOnly'):
+        assert key in messages, (tag, key)
+    assert 'scripts/build.py desktop' in guide, tag
     assert 'macOS' in messages['macThemeHint'], tag
     assert 'Ctrl+Alt+F3' in guide and '## macOS 13+' in guide, tag
     assert 'ppy Pty Ltd' in messages['notice']

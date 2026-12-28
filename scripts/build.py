@@ -51,7 +51,7 @@ def session_matches(backend):
 
 def main():
     cli = argparse.ArgumentParser()
-    cli.add_argument('component', choices=['theme','windows','linux'])
+    cli.add_argument('component', choices=['theme','windows','linux','app','service','desktop'])
     cli.add_argument('--list-targets', action='store_true')
     cli.add_argument('--target', default='auto')
     cli.add_argument('--version', type=version)
@@ -61,7 +61,9 @@ def main():
         print(*targets(), sep='\n')
         return
     os.environ['MOCHIRA_VERSION'] = args.version or '0.0.0-dev'
-    if args.component == 'theme':
+    if args.component in ('app','service','desktop'):
+        sp.check_call([sys.executable, 'scripts/desktop.py', args.component, args.version or '0.1.0'])
+    elif args.component == 'theme':
         sp.check_call([sys.executable,'theme/source/build.py'])
         with open('dist/gallery.png','wb') as out:
             sp.check_call([sys.executable,'tests/gallery.py'],stdout=out)

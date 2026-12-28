@@ -71,6 +71,12 @@ static void tick(HWND hwnd) {
     static HCURSOR cached;
     static double refreshed;
     static BOOL settled;
+#ifdef MOCHIRA_SERVICE
+    if (!feedbackEnabled) {
+        pulse = (Pulse){0};
+        goto hide;
+    }
+#endif
     // Sample only the high bit for current button state. A short tap can
     // fall between ticks, so animation counts cannot measure delivered clicks.
     int buttons = (GetAsyncKeyState(VK_LBUTTON) & 0x8000 ? 1 : 0) |
@@ -163,6 +169,12 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev, LPSTR cmd, int show) {
     tray.hIcon = LoadImageW(instance,MAKEINTRESOURCEW(2),IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED);
     lstrcpyW(tray.szTip, L"Mochira " VERSION);
     if (!SetTimer(hwnd, 1, 10, NULL) || !Shell_NotifyIconW(NIM_ADD, &tray)) return 1;
+#ifdef MOCHIRA_SERVICE
+    if (!createChannel()) return 1;
+    HANDLE worker = CreateThread(NULL, 0, serve, control, 0, NULL);
+    if (!worker) return 1;
+    CloseHandle(worker);
+#endif
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) DispatchMessageW(&msg);
     SelectObject(canvas, old);

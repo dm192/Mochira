@@ -1,0 +1,36 @@
+#!/usr/bin/python3
+"""One unprivileged controller per session bus. Never launch a compositor."""
+import subprocess as sp
+from gi.repository import Gio, GLib
+from backend import NAME, PATH, API, XML, change, status
+
+
+def mapping(values):
+    return GLib.Variant('(a{sv})', ({k: GLib.Variant({int: 'u', bool: 'b', str: 's'}[type(v)], v)
+                                     for k, v in values.items()},))
+
+
+def handle(connection, sender, path, interface, method, args, reply):
+    try:
+        if method == 'SetEnabled':
+            change(connection, args.unpack()[0])
+            snapshot = mapping(status(connection))
+            connection.emit_signal(None, PATH, API, 'StatusChanged', snapshot)
+            reply.return_value(GLib.Variant('(b)', (True,)))
+        elif method == 'Quit':
+            reply.return_value(None)
+            GLib.idle_add(loop.quit)
+        else:
+            reply.return_value(mapping(status(connection)))
+    except (OSError, ValueError, sp.SubprocessError, GLib.Error) as exc:
+        reply.return_dbus_error(API + '.Unavailable', str(exc))
+
+
+if __name__ == '__main__':
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    loop = GLib.MainLoop()
+    interface = Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0]
+    bus.register_object(PATH, interface, handle, None, None)
+    owner = Gio.bus_own_name_on_connection(bus, NAME, Gio.BusNameOwnerFlags.DO_NOT_QUEUE,
+                                            None, lambda *_: loop.quit())
+    loop.run()

@@ -42,6 +42,7 @@ if [[ $MODE == native ]]; then
         sleep .05
     done
     dist/native/session --check
+    dist/native/session --probe
 fi
 python3 -u tests/kwin_widgets.py
 if [[ $MODE == native ]]; then
@@ -58,6 +59,9 @@ if [[ $MODE == native ]]; then
     fi
     dist/native/session --stop
     if dist/native/session --check; then exit 1; fi
+    result=0
+    dist/native/session --probe || result=$?
+    test "$result" = 3
 fi
 INNER
     done

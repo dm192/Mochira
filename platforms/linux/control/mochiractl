@@ -1,0 +1,23 @@
+#!/usr/bin/python3
+"""JSON command line adapter, shared by the Flutter app and terminal users."""
+import json
+import sys
+from gi.repository import Gio, GLib
+
+from backend import NAME, PATH, API, status
+cmd = sys.argv[1] if len(sys.argv) == 2 else ''
+methods = {'status': 'GetStatus', 'capabilities': 'GetCapabilities',
+           'enable': 'SetEnabled', 'disable': 'SetEnabled', 'stop': 'Quit'}
+if cmd not in methods:
+    sys.exit('Usage: mochiractl status|capabilities|enable|disable|stop')
+try:
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    args = GLib.Variant('(b)', (cmd == 'enable',)) if cmd in ('enable', 'disable') else None
+    result = bus.call_sync(NAME, PATH, API, methods[cmd], args,
+                           None, Gio.DBusCallFlags.NO_AUTO_START, 4000, None).unpack()
+    print(json.dumps(result[0] if result else True))
+except GLib.Error as exc:
+    if cmd in ('status', 'capabilities') and exc.matches(Gio.dbus_error_quark(), Gio.DBusError.NAME_HAS_NO_OWNER):
+        print(json.dumps(dict(status(bus), running=False)))
+    else:
+        sys.exit(exc.message)
