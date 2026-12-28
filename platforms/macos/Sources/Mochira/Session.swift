@@ -20,7 +20,9 @@ final class ThemeSession {
     private var failure: Error?
     private let completion: (Error?) -> Void
 
-    init(points: Int, executable: URL? = Bundle.main.executableURL,
+    init(points: Int, mode: AnimationMode = .highlight,
+         status: @escaping (AnimationStatus) -> Void = { _ in },
+         executable: URL? = Bundle.main.executableURL,
          startTimeout: TimeInterval = 10, stopTimeout: TimeInterval = 5,
          completion: @escaping (Error?) -> Void) throws {
         self.completion = completion
@@ -32,7 +34,7 @@ final class ThemeSession {
             throw ThemeError.unavailable
         }
         process.executableURL = executable
-        process.arguments = ["--theme-session", String(points)]
+        process.arguments = ["--theme-session", String(points), mode.rawValue]
         process.standardInput = input
         process.standardOutput = output
         process.terminationHandler = { [weak self] child in
@@ -44,20 +46,26 @@ final class ThemeSession {
         }
         try process.run()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            // Bound the background read too. A hung child can keep stdout
-            // open indefinitely, even after the menu reports a timeout.
-            var source = pollfd(fd: output.fileHandleForReading.fileDescriptor,
-                                events: Int16(POLLIN), revents: 0)
-            guard poll(&source, 1, Int32(startTimeout * 1000)) > 0 else { return }
-            let response = try? output.fileHandleForReading.read(upToCount: 1)
-            DispatchQueue.main.async { [weak self] in
-                guard let self, !self.stopping, !self.finished else { return }
-                guard response == Data([1]) else {
-                    self.stop(error: ThemeError.unavailable)
+            let reader = output.fileHandleForReading
+            var source = pollfd(fd: reader.fileDescriptor, events: Int16(POLLIN), revents: 0)
+            // Poll periodically so a stalled helper cannot retain this worker
+            // after the main queue's shutdown deadline.
+            while self != nil {
+                let count = poll(&source, 1, 500)
+                if count == 0 || (count < 0 && errno == EINTR) { continue }
+                guard count > 0, let data = try? reader.read(upToCount: 1),
+                      let byte = data.first, let state = AnimationStatus(rawValue: byte) else {
+                    DispatchQueue.main.async { [weak self] in
+                        self?.stop(error: ThemeError.unavailable)
+                    }
                     return
                 }
-                self.ready = true
-                self.flush()
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, !self.stopping, !self.finished else { return }
+                    self.ready = true
+                    status(state)
+                    self.flush()
+                }
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + startTimeout) { [weak self] in

@@ -9,7 +9,24 @@ final class Preferences: ObservableObject {
     var change: ((String) -> Void)?
     @Published var theme = false { didSet { save("theme", theme) } }
     @Published var feedback = true { didSet { save("feedback", feedback) } }
-    @Published var shrink = true { didSet { save("shrink", shrink) } }
+    @Published var animationMode: AnimationMode = .automatic {
+        didSet { save("animationMode", animationMode.rawValue) }
+    }
+    @Published var animationStatus: AnimationStatus = .highlight
+
+    var statusText: String {
+        if !feedback { return text("animationOff") }
+        switch animationStatus {
+        case .native: return text("native")
+        case .image: return text("image")
+        case .unmatched: return text("animationUnmatched")
+        case .failed: return text("animationFailed")
+        case .highlight:
+            if animationMode == .highlight { return text("highlight") }
+            if animationMode == .image { return text(theme ? "animationWaiting" : "animationNeedsTheme") }
+            return text("animationUnverified")
+        }
+    }
     @Published var size = 24 { didSet { save("size", size) } }
     @Published var intensity = 1.0 { didSet { save("intensity", intensity) } }
     @Published var speed = 1.0 { didSet { save("speed", speed) } }
@@ -20,11 +37,12 @@ final class Preferences: ObservableObject {
     init() {
         // The system theme is opt-in. Feedback can start without touching
         // WindowServer registrations or launching a theme helper.
-        store.register(defaults: ["feedback": true, "shrink": true, "size": 24,
+        store.register(defaults: ["feedback": true, "size": 24,
                                   "intensity": 1.0, "speed": 1.0, "rgb": 0xff66aa])
         theme = store.bool(forKey: "theme")
         feedback = store.bool(forKey: "feedback")
-        shrink = store.bool(forKey: "shrink")
+        animationMode = AnimationMode.saved(store.string(forKey: "animationMode"),
+                                            legacyShrink: store.object(forKey: "shrink") as? Bool)
         let saved = store.integer(forKey: "size")
         size = Self.sizes.contains(saved) ? saved : 24
         intensity = min(1, max(0, store.double(forKey: "intensity")))
@@ -82,7 +100,7 @@ struct PreferencesView: View {
                     .background(prefs.color.opacity(preview ? prefs.intensity : 0)
                         .mask(Image(nsImage: image).resizable()))
                     .frame(width: size, height: size)
-                    .scaleEffect(preview && prefs.shrink ? 0.9 : 1)
+                    .scaleEffect(preview && [.image, .native].contains(prefs.animationStatus) ? 0.9 : 1)
             }
         }.frame(width: 52, height: 56)
     }
@@ -115,7 +133,14 @@ struct PreferencesView: View {
             Section {
                 Toggle(prefs.text("feedback"), isOn: $prefs.feedback)
                 Group {
-                    Toggle(prefs.text("shrink"), isOn: $prefs.shrink)
+                    Picker(prefs.text("animationMode"), selection: $prefs.animationMode) {
+                        ForEach(AnimationMode.allCases, id: \.self) { mode in
+                            Text(prefs.text(mode.rawValue)).tag(mode)
+                        }
+                    }
+                    Text(prefs.text("animationActive") + " · " + prefs.statusText)
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     ColorPicker(prefs.text("color"), selection: $prefs.color, supportsOpacity: false)
                     LabeledContent(prefs.text("intensity")) {
                         Slider(value: $prefs.intensity, in: 0...1, step: 0.05).frame(width: 175)
@@ -135,6 +160,6 @@ struct PreferencesView: View {
                 }
                 Toggle(prefs.text("start"), isOn: Binding(get: { prefs.login }, set: setLogin))
             }
-        }.formStyle(.grouped).frame(width: 510, height: 610)
+        }.formStyle(.grouped).frame(width: 510, height: 660)
     }
 }

@@ -8,7 +8,7 @@ Mochira brings an outlined pointer and 48 companion states to Linux and Windows.
 
 ## Experimental features
 
-- **macOS menu bar app** · The original port was tested on Apple silicon with macOS 27.2. The optional theme uses private APIs, and press scaling can be unreliable. The highlight works independently. See the [build and recovery guide](docs/en/README.md#macos-13).
+- **macOS menu bar app** · The original port was tested on Apple silicon with macOS 27.2. Automatic mode currently highlights clicks. Try experimental press, drag and release scaling by enabling the private-API theme and selecting Theme image. System caching can hide the effect. See the [build and recovery guide](docs/en/README.md#macos-13).
 - **Native X11 feedback** · The [Xorg installer](platforms/linux/compositors/xorg/README.md) changes login manager settings for all users. Test on a machine with text console access. The standalone Xcursor theme needs no server changes. XWayland uses Mutter or KWin.
 
 ## Choose a [release download](https://github.com/dm192/Osu-Outline-Complete/releases)

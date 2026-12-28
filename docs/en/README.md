@@ -14,7 +14,9 @@ Compare the file digest with SHA256SUMS on the same Release. The 49 states inclu
 
 macOS 13 is the deployment target. The original port was tested on Apple silicon with macOS 27.2. Older systems and Intel hardware remain unverified. The universal DMG contains an ad hoc signed app without Apple notarization.
 
-Only one copy per user can apply a theme. Close the other copy before retrying. The helper attempts restoration if the menu app crashes. Avoid force-quitting the helper. Native press scaling may be delayed or invisible because of system caching.
+Only one copy per user can apply a theme. Close the other copy before retrying. The helper attempts restoration if the menu app crashes. Avoid force-quitting the helper. Theme image scaling may be delayed or invisible because of system caching.
+
+Under **Click animation**, Automatic and Native scaling currently use Highlight only. No system build has passed the scaling checks yet. To try shrinking, enable Mochira cursors and choose Theme image. Matching static cursors shrink toward 90% while either button is held, stay small during a drag and rebound after the last release. Check Current mode for fallback reasons.
 
 Use Xcode 15+ and Python 3.10+ in a virtual environment. In the menu bar, toggle Mochira cursors and click feedback independently. The experimental theme uses private macOS APIs and only changes registered roles it can restore. Custom cursors and the 30-frame beach ball retain their own appearance. Busy animations use 24 frames per 792 ms. Disable the theme or quit normally to restore the previous cursors. After a forced quit, sign out and back in if necessary.
 

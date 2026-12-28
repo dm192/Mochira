@@ -30,6 +30,12 @@ for tag in langs:
     # would otherwise surface as an untranslated identifier in AppKit.
     marker = messages['macExperimental']
     assert marker in messages['cursors'] and marker in messages['shrink'], tag
+    for key in ('animationMode', 'automatic', 'native', 'image', 'highlight', 'animationActive',
+                'animationOff', 'animationFailed', 'animationUnmatched', 'animationNeedsTheme',
+                'animationWaiting', 'animationUnverified'):
+        assert key in messages, (tag, key)
+    assert all(marker in messages[key] for key in ('native', 'image')), tag
+    assert messages['animationMode'] in guide and '90%' in guide, tag
     assert 'macOS' in messages['macThemeHint'], tag
     assert 'Ctrl+Alt+F3' in guide and '## macOS 13+' in guide, tag
     assert 'ppy Pty Ltd' in messages['notice']

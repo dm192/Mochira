@@ -167,7 +167,23 @@ final class CursorTheme {
         var percent = 100
     }
     private var backups: [String: Backup] = [:]
-    private var visible: [Data: Set<String>] = [:]
+    // A cursor may expose just the Retina representation. Pixel bytes alone
+    // are ambiguous when two roles use the same art with different hotspots.
+    private struct Fingerprint: Hashable {
+        let width, height: Int
+        let hotX, hotY: CGFloat
+        let pixels: Data
+
+        init?(_ image: CGImage, hot: CGPoint) {
+            width = image.width
+            height = image.height
+            hotX = hot.x
+            hotY = hot.y
+            pixels = Data(CursorImage.pixels(image))
+            if pixels.isEmpty { return nil }
+        }
+    }
+    private var visible: [Fingerprint: Set<String>] = [:]
     private var pressedNames: Set<String> = []
     var active: Bool { restoration.active }
 
@@ -212,8 +228,12 @@ final class CursorTheme {
             for (name, original, image) in changes {
                 try restoration.install(name, original: original, image: image)
                 backups[name] = Backup(base: image, applied: image)
-                if image.frames == 1, let first = image.images.first {
-                    visible[Data(CursorImage.pixels(first)), default: []].insert(name)
+                if image.frames == 1 {
+                    for rep in image.images {
+                        if let key = Fingerprint(rep, hot: image.hot) {
+                            visible[key, default: []].insert(name)
+                        }
+                    }
                 }
             }
         } catch {
@@ -224,20 +244,34 @@ final class CursorTheme {
 
     // Only update roles whose artwork matches the cursor under the pointer.
     // A drag can change it mid-press. Animated and app-drawn cursors use the overlay.
-    func scale(_ percent: Int, current: CGImage?) throws {
+    func scale(_ percent: Int, current: [CGImage], hot: CGPoint) throws -> Bool {
         var targets: Set<String> = []
-        if percent != 100, let current {
-            let key = Data(CursorImage.pixels(current))
-            targets = visible[key] ?? []
-            if targets.isEmpty, let name = pressedNames.first,
-               let frame = backups[name]?.applied.images.first, Data(CursorImage.pixels(frame)) == key {
-                targets = pressedNames
+        if percent != 100 {
+            for rep in current {
+                guard let key = Fingerprint(rep, hot: hot) else { continue }
+                if let names = visible[key] {
+                    targets = names
+                    break
+                }
+                // Keep tracking a previously scaled image while the pointer
+                // crosses displays or WindowServer changes representation.
+                for name in pressedNames {
+                    guard let applied = backups[name]?.applied else { continue }
+                    if applied.images.contains(where: { Fingerprint($0, hot: applied.hot) == key }) {
+                        targets.insert(name)
+                    }
+                }
+                if !targets.isEmpty { break }
             }
         }
         for name in pressedNames.union(targets) {
             let amount = targets.contains(name) ? percent : 100
-            guard var backup = backups[name], backup.percent != amount,
-                  let live = registry.current(name), live.matches(backup.applied) else { continue }
+            guard var backup = backups[name], backup.percent != amount else { continue }
+            guard let live = registry.current(name) else { throw ThemeError.unavailable }
+            guard live.matches(backup.applied) else {
+                pressedNames.remove(name)
+                continue
+            }
             let frame = try backup.base.pressed(amount)
             try restoration.install(name, original: backup.base, image: frame)
             backup.applied = frame
@@ -245,6 +279,7 @@ final class CursorTheme {
             backups[name] = backup
             if amount == 100 { pressedNames.remove(name) } else { pressedNames.insert(name) }
         }
+        return percent == 100 || !pressedNames.isEmpty
     }
 
     func recover(at file: URL) throws {

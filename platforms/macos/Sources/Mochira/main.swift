@@ -10,6 +10,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var theme: ThemeSession?
     private var monitors: [Any] = []
     private var quitting = false
+    private var sleeping = false
+    private var inactive = false
+    private var suspended: Bool { sleeping || inactive }
     private var timer: Timer?
     private var pulse = Pulse()
     private var settings: NSWindow?
@@ -21,15 +24,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         status.button?.image = icon
         status.button?.toolTip = "Mochira"
         prefs.change = { [weak self] key in self?.changed(key) }
-        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(wake),
-            name: NSWorkspace.didWakeNotification, object: nil)
-        changed("theme")
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification,
+                     NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            center.addObserver(self, selector: #selector(workspaceChanged(_:)), name: name, object: nil)
+        }
         changed("feedback")
     }
 
-    @objc private func wake() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            self?.changed("theme")
+    @objc private func workspaceChanged(_ notification: Notification) {
+        let wasSuspended = suspended
+        switch notification.name {
+        case NSWorkspace.willSleepNotification: sleeping = true
+        case NSWorkspace.didWakeNotification: sleeping = false
+        case NSWorkspace.sessionDidResignActiveNotification: inactive = true
+        case NSWorkspace.sessionDidBecomeActiveNotification: inactive = false
+        default: return
+        }
+        guard wasSuspended != suspended else { return }
+        if suspended {
+            stopAnimation()
+            theme?.stop()
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                guard let self, self.theme == nil else { return }
+                self.refreshTheme()
+            }
         }
     }
 
@@ -38,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updating = true
         defer { updating = false }
         switch key {
-        case "theme", "size":
+        case "theme", "size", "animationMode":
             stopAnimation()
             refreshTheme()
         case "feedback":
@@ -46,7 +66,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             monitors.removeAll()
             stopAnimation()
             if prefs.feedback { start() }
-        case "shrink", "speed": stopAnimation()
+            refreshTheme()
+        case "speed": stopAnimation()
         case "language": settings?.title = prefs.text("settings")
         default: return
         }
@@ -60,22 +81,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             theme.stop()
             return
         }
-        guard prefs.theme, !quitting else { return }
+        guard !quitting, !suspended else { return }
+        let mode = prefs.feedback ? prefs.animationMode : .highlight
+        let support = AnimationSupport.current
+        let route = mode.route(theme: prefs.theme, native: support.native != nil,
+                               verifiedImage: support.image)
+        prefs.animationStatus = .highlight
+        let pending = try? SessionLock.supportDirectory().appendingPathComponent(NativeScale.journal)
+        let recover = support.native != nil && pending.map { FileManager.default.fileExists(atPath: $0.path) } == true
+        guard prefs.theme || route == .native || recover else { return }
         do {
-            theme = try ThemeSession(points: prefs.size) { [weak self] error in
+            theme = try ThemeSession(points: prefs.theme ? prefs.size : 0, mode: mode,
+                                     status: { [weak self] in self?.prefs.animationStatus = $0 }) { [weak self] error in
                 guard let self else { return }
                 self.theme = nil
                 if self.quitting {
                     if let error { self.showError("themeError", error) }
                     NSApp.reply(toApplicationShouldTerminate: true)
                 } else if let error {
+                    self.updating = true
                     self.prefs.theme = false
+                    self.updating = false
+                    self.prefs.animationStatus = .failed
+                    self.rebuildMenu()
                     self.showError("themeError", error)
                 } else {
                     self.refreshTheme()
                 }
             }
         } catch {
+            prefs.animationStatus = .failed
             prefs.theme = false
             showError("themeError", error)
         }
@@ -171,7 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func start() {
         let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
         let observe: (NSEvent) -> Void = { [weak self] event in
-            guard let self, !self.quitting else { return }
+            guard let self, !self.quitting, !self.suspended else { return }
             let bit: Int32 = event.type == .leftMouseDown ? 1 : 2
             tick(pulse.buttons | bit)
             guard timer == nil else { return }
@@ -198,9 +233,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func tick(_ buttons: Int32) {
         let now = ProcessInfo.processInfo.systemUptime * 1000 * prefs.speed
-        guard advance(&pulse, buttons, now) != 0 else { stopAnimation(); return }
-        if prefs.shrink { theme?.scale(Int((pulse.scale * 100).rounded())) }
+        // The second button must not restart the press or flash the cursor.
+        guard advance(&pulse, buttons == 0 ? 0 : 1, now) != 0 else { stopAnimation(); return }
+        switch prefs.animationStatus {
+        case .native, .image, .unmatched: theme?.scale(Int((pulse.scale * 100).rounded()))
+        case .highlight, .failed: break
+        }
         var effect = pulse
+        // The mask already follows the current cursor image. Keep the
+        // highlight aligned instead of scaling its outline a second time.
+        effect.scale = 1
         effect.light *= prefs.intensity
         overlay.display(&effect, rgb: prefs.rgb)
     }
@@ -221,10 +263,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 signal(SIGPIPE, SIG_IGN)
-if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--theme-session",
-   let points = Int(CommandLine.arguments[2]), Preferences.sizes.contains(points) {
+if CommandLine.arguments.dropFirst().first == "--theme-session" {
+    guard CommandLine.arguments.count == 4, let points = Int(CommandLine.arguments[2]),
+          points == 0 || Preferences.sizes.contains(points),
+          let mode = AnimationMode(rawValue: CommandLine.arguments[3]) else { exit(2) }
     do {
-        try ThemeSession.run(points: points)
+        try ThemeSession.run(points: points, mode: mode)
         exit(0)
     } catch {
         try? FileHandle.standardOutput.write(contentsOf: Data(String(describing: error).utf8))

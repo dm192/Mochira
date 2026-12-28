@@ -14,6 +14,12 @@ enum ThemeError: Error {
 final class SessionLock {
     private let descriptor: Int32
 
+    static func supportDirectory() throws -> URL {
+        let support = try FileManager.default.url(for: .applicationSupportDirectory,
+            in: .userDomainMask, appropriateFor: nil, create: true)
+        return support.appendingPathComponent("io.github.dm192.Mochira")
+    }
+
     init(directory: URL) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])

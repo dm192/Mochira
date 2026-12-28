@@ -80,19 +80,30 @@ final class RestorationTests: XCTestCase {
 
     // A short-lived stand-in exercises the real pipes without using WindowServer.
     private func helper(_ script: String, action: (ThemeSession) -> Void = { _ in },
+                        status: @escaping (AnimationStatus) -> Void = { _ in },
                         check: @escaping (Error?) -> Void) throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: path) }
         try ("#!/bin/sh\n" + script + "\n").write(to: path, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path.path)
         let done = expectation(description: "helper completion")
-        let session = try ThemeSession(points: 24, executable: path, startTimeout: 0.5,
+        let session = try ThemeSession(points: 24, status: status, executable: path, startTimeout: 0.5,
                                        stopTimeout: 0.4) { error in
             check(error)
             done.fulfill()
         }
         action(session)
         withExtendedLifetime(session) { wait(for: [done], timeout: 3) }
+    }
+
+    func testLiveRouteChanges() throws {
+        var states: [AnimationStatus] = []
+        weak var child: ThemeSession?
+        try helper("printf '\\003\\004\\003'; cat >/dev/null", action: { child = $0 }, status: {
+            states.append($0)
+            if states.count == 3 { child?.stop() }
+        }) { XCTAssertNil($0) }
+        XCTAssertEqual(states, [.image, .unmatched, .image])
     }
 
     func testOrderlyEOF() throws {
