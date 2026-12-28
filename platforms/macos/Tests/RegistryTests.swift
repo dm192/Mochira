@@ -3,6 +3,26 @@ import XCTest
 @testable import Mochira
 
 final class RegistryTests: XCTestCase {
+    func testRecoveryPreservesAnimationAndAllResolutions() throws {
+        // Use asymmetric frames so row inversion or channel swaps are visible.
+        let images = try [16, 32].map { side -> CGImage in
+            let context = try XCTUnwrap(CGContext(data: nil, width: side, height: side * 2,
+                bitsPerComponent: 8, bytesPerRow: side * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(red: 1, green: 0, blue: 0, alpha: 0.5)
+            context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+            context.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+            context.fill(CGRect(x: 1, y: side, width: side - 1, height: side))
+            return try XCTUnwrap(context.makeImage())
+        }
+        let cursor = CursorImage(size: CGSize(width: 16, height: 16), hot: CGPoint(x: 2, y: 3),
+                                 frames: 2, duration: 0.125, images: images)
+        let data = try PropertyListEncoder().encode(cursor)
+        let decoded = try PropertyListDecoder().decode(CursorImage.self, from: data)
+        XCTAssertTrue(cursor.matches(decoded))
+    }
+
     func testLiveNames() {
         for role in ["com.apple.coregraphics.Arrow", "com.apple.coregraphics.IBeam"] {
             XCTAssertEqual(CursorTheme.liveName(role) { $0 == role + "S" }, role + "S")

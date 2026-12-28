@@ -140,3 +140,154 @@ final class RestorationTests: XCTestCase {
         }
     }
 }
+
+extension RestorationTests {
+    func testThrowingInstallLeavesUnexpectedImage() throws {
+        var live = 1
+        let journal = Restoration<Int>(read: { _ in live }, write: { _, target in
+            if target == 2 {
+                live = 3
+                throw ThemeError.unavailable
+            }
+            live = target
+        }, matches: ==)
+        XCTAssertThrowsError(try journal.install("arrow", original: 1, image: 2))
+        XCTAssertTrue(journal.active)
+        try journal.restore()
+        XCTAssertEqual(live, 1)
+        XCTAssertFalse(journal.active)
+    }
+
+    func testThrowingRestoreTracksItsOwnMutation() throws {
+        var live = 1
+        let journal = Restoration<Int>(read: { _ in live }, write: { _, target in
+            if live == 2 && target == 1 {
+                live = 3
+                throw ThemeError.unavailable
+            }
+            live = target
+        }, matches: ==)
+        try journal.install("arrow", original: 1, image: 2)
+        XCTAssertThrowsError(try journal.restore())
+        XCTAssertEqual(live, 3)
+        XCTAssertTrue(journal.active)
+        try journal.restore()
+        XCTAssertEqual(live, 1)
+    }
+
+    private func withJournal(_ body: (URL) throws -> Void) throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try body(directory.appendingPathComponent("recovery-v1.plist"))
+    }
+
+    func testFailedRecoveryBlocksNewBaselineAndSurvivesRestart() throws {
+        try withJournal { file in
+            var live = 1
+            var fail = true
+            func newSession() -> Restoration<Int> {
+                Restoration(read: { _ in live }, write: { _, value in
+                    if fail && value == 1 {
+                        live += 1
+                        throw ThemeError.unavailable
+                    }
+                    live = value
+                }, matches: ==)
+            }
+            do {
+                let first = newSession()
+                try first.recover(at: file)
+                try first.install("arrow", original: 1, image: 2)
+                XCTAssertThrowsError(try first.finish(at: file, wait: { _ in }))
+                XCTAssertEqual(live, 5)
+            }
+            let blocked = newSession()
+            XCTAssertThrowsError(try blocked.recover(at: file, wait: { _ in }))
+            XCTAssertEqual(live, 8)
+            XCTAssertThrowsError(try blocked.install("arrow", original: 8, image: 9))
+            fail = false
+            let next = newSession()
+            try next.recover(at: file)
+            XCTAssertEqual(live, 1)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+            try next.install("arrow", original: 1, image: 4)
+            try next.restore()
+            XCTAssertEqual(live, 1)
+        }
+    }
+
+    func testExternalChangeDuringDowntimeWins() throws {
+        try withJournal { file in
+            var live = 1
+            let journal = Restoration<Int>(read: { _ in live }, write: { _, target in
+                if target == 1 { throw ThemeError.unavailable }
+                live = target
+            }, matches: ==)
+            try journal.install("text", original: 1, image: 2)
+            XCTAssertThrowsError(try journal.finish(at: file, wait: { _ in }))
+            live = 99
+            let next = Restoration<Int>(read: { _ in live }, write: { _, _ in XCTFail() }, matches: ==)
+            XCTAssertThrowsError(try next.recover(at: file))
+            XCTAssertEqual(live, 99)
+            XCTAssertFalse(next.active)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        }
+    }
+
+    func testUncertainOwnershipSurvivesRestart() throws {
+        try withJournal { file in
+            var live: Int? = 1
+            let first = Restoration<Int>(read: { _ in live }, write: { _, _ in
+                live = nil
+                throw ThemeError.unavailable
+            }, matches: ==)
+            XCTAssertThrowsError(try first.install("arrow", original: 1, image: 2))
+            XCTAssertThrowsError(try first.finish(at: file, wait: { _ in }))
+            live = 99
+            let next = Restoration<Int>(read: { _ in live }, write: { _, _ in XCTFail() }, matches: ==)
+            XCTAssertThrowsError(try next.recover(at: file, wait: { _ in }))
+            XCTAssertTrue(next.active)
+            XCTAssertEqual(live, 99)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        }
+    }
+
+    func testCorruptJournalBlocksActivation() throws {
+        try withJournal { file in
+            let bad = Data("incomplete".utf8)
+            try bad.write(to: file)
+            let next = Restoration<Int>(read: { _ in 1 }, write: { _, _ in XCTFail() }, matches: ==)
+            XCTAssertThrowsError(try next.recover(at: file))
+            XCTAssertThrowsError(try next.install("arrow", original: 1, image: 2))
+            XCTAssertEqual(try Data(contentsOf: file), bad)
+        }
+    }
+
+    func testFailedCheckpointKeepsLockUntilRecovery() throws {
+        try withJournal { file in
+            let dir = file.deletingLastPathComponent()
+            let lock = try SessionLock(directory: dir)
+            var live = 1
+            var fail = true
+            let journal = Restoration<Int>(read: { _ in live }, write: { _, target in
+                if target == 1 && fail { throw ThemeError.unavailable }
+                live = target
+            }, matches: ==)
+            try journal.install("arrow", original: 1, image: 2)
+            try withExtendedLifetime(lock) {
+                try journal.finish(at: file.appendingPathComponent("missing")) { delay in
+                    if delay >= 1 {
+                        XCTAssertTrue(journal.active)
+                        do {
+                            _ = try SessionLock(directory: dir)
+                            XCTFail("Lost exclusive lock")
+                        } catch {}
+                        fail = false
+                    }
+                }
+            }
+            XCTAssertEqual(live, 1)
+        }
+    }
+}

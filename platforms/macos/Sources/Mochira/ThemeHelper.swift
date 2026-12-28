@@ -4,9 +4,14 @@ extension ThemeSession {
     static func run(points: Int) throws {
         let support = try FileManager.default.url(for: .applicationSupportDirectory,
             in: .userDomainMask, appropriateFor: nil, create: true)
-        let lock = try SessionLock(directory: support.appendingPathComponent("io.github.dm192.Mochira"))
+        let directory = support.appendingPathComponent("io.github.dm192.Mochira")
+        let lock = try SessionLock(directory: directory)
+        let file = directory.appendingPathComponent("recovery-v1.plist")
         defer { withExtendedLifetime(lock) {} }
         let theme = try CursorTheme(registry: CursorRegistry(), global: true)
+        // Keep recovery outside the new session's cleanup handler. A decode
+        // failure must leave the old journal untouched.
+        try theme.recover(at: file)
         do {
             try theme.apply(CursorCatalog.load(), points: points)
             try FileHandle.standardOutput.write(contentsOf: Data([1]))
@@ -20,19 +25,9 @@ extension ThemeSession {
                 }
             }
         } catch {
-            try restore(theme)
+            try theme.finish(at: file)
             throw error
         }
-        try restore(theme)
-    }
-
-    private static func restore(_ theme: CursorTheme) throws {
-        // A failed read after wake can be transient. Only unresolved roles
-        // remain in the journal, and the lock spans every retry.
-        for delay in [0.05, 0.2] {
-            do { try theme.restore(); return }
-            catch { Thread.sleep(forTimeInterval: delay) }
-        }
-        try theme.restore()
+        try theme.finish(at: file)
     }
 }

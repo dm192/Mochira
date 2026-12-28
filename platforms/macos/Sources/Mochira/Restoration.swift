@@ -32,19 +32,27 @@ final class SessionLock {
     deinit { close(descriptor) }
 }
 
-// The registry can report success and still return a different image.
-// Record the actual result before checking it against the requested one.
-// Keeping this independent of AppKit lets tests simulate partial failures.
-final class Restoration<Value> {
-    private struct Entry {
-        let original: Value
-        var requested: Value
-        var observed: Value?
+// A write can change the registry even if it throws. Both installation and
+// restoration must check the post-attempt state before interpreting errors.
+final class Restoration<Value: Codable> {
+    private enum State: Codable {
+        case observed(Value)
+        // Without a readback we can only recognize the last known image or
+        // our intended replacement. A third image requires later recovery.
+        case unresolved(before: Value, requested: Value)
     }
+
+    private struct Entry: Codable {
+        let original: Value
+        let state: State
+    }
+
     private var entries: [String: Entry] = [:]
     private let read: (String) -> Value?
     private let write: (String, Value) throws -> Void
     private let matches: (Value, Value) -> Bool
+    private var recovering = false
+    private var externalChange = false
 
     init(read: @escaping (String) -> Value?, write: @escaping (String, Value) throws -> Void,
          matches: @escaping (Value, Value) -> Bool) {
@@ -55,26 +63,25 @@ final class Restoration<Value> {
 
     var active: Bool { !entries.isEmpty }
 
+    private func attempt(_ name: String, original: Value, before: Value, image: Value) throws {
+        let result = Result { try write(name, image) }
+        let actual = read(name)
+        let state = actual.map(State.observed) ?? .unresolved(before: before, requested: image)
+        entries[name] = Entry(original: original, state: state)
+        try result.get()
+        guard let actual, matches(actual, image) else { throw ThemeError.registration(name) }
+    }
+
     func install(_ name: String, original: Value, image: Value) throws {
-        let previous = entries[name]
-        // Don't overwrite a theme installed since the preflight snapshot.
-        guard let live = read(name), matches(live, previous?.observed ?? original) else {
+        guard !recovering, let live = read(name) else { throw ThemeError.registration(name) }
+        if let previous = entries[name] {
+            guard case .observed(let owned) = previous.state, matches(live, owned) else {
+                throw ThemeError.registration(name)
+            }
+        } else if !matches(live, original) {
             throw ThemeError.registration(name)
         }
-        do {
-            try write(name, image)
-        } catch {
-            // A failed call can still leave the requested value installed.
-            // Never claim an unrelated image on a failed write.
-            if let current = read(name), matches(current, image) {
-                entries[name] = Entry(original: previous?.original ?? original,
-                                      requested: image, observed: current)
-            }
-            throw error
-        }
-        let actual = read(name)
-        entries[name] = Entry(original: previous?.original ?? original, requested: image, observed: actual)
-        guard let actual, matches(actual, image) else { throw ThemeError.registration(name) }
+        try attempt(name, original: entries[name]?.original ?? original, before: live, image: image)
     }
 
     func restore() throws {
@@ -84,28 +91,67 @@ final class Restoration<Value> {
                 entries.removeValue(forKey: name)
                 continue
             }
-            if let observed = entry.observed {
-                // A later external change takes precedence over our backup.
-                if !matches(current, observed) {
+            switch entry.state {
+            case .observed(let owned):
+                // Another manager replaced our last verified image. Respect it.
+                guard matches(current, owned) else {
+                    externalChange = true
                     entries.removeValue(forKey: name)
                     continue
                 }
-            } else if !matches(current, entry.requested) {
-                // No reliable post-write snapshot. Keep the unresolved backup
-                // and report failure instead of replacing an unknown theme.
-                continue
+            case .unresolved(let before, let requested):
+                guard matches(current, before) || matches(current, requested) else { continue }
             }
             do {
-                try write(name, entry.original)
-                let actual = read(name)
-                if let actual { entries[name]?.observed = actual }
-                guard let actual, matches(actual, entry.original) else { continue }
+                try attempt(name, original: entry.original, before: current, image: entry.original)
                 entries.removeValue(forKey: name)
             } catch {
-                // Continue restoring the remaining roles even if one fails.
+                // The attempt updated the journal. Keep restoring other roles.
                 continue
             }
         }
         if let failed = entries.keys.sorted().first { throw ThemeError.registration(failed) }
+    }
+
+    // Called under SessionLock, before taking any new baseline. A corrupt or
+    // unreadable journal must block activation just like a failed recovery.
+    func recover(at file: URL, wait: (TimeInterval) -> Void = Thread.sleep(forTimeInterval:)) throws {
+        guard !active else { throw ThemeError.busy }
+        let data: Data
+        do { data = try Data(contentsOf: file) }
+        catch CocoaError.fileReadNoSuchFile { return }
+        recovering = true
+        entries = try PropertyListDecoder().decode([String: Entry].self, from: data)
+        try finish(at: file, wait: wait)
+        try FileManager.default.removeItem(at: file)
+        // Don't immediately replace an external theme during automatic startup.
+        guard !externalChange else { throw ThemeError.unavailable }
+        recovering = false
+    }
+
+    // Only checkpoint outstanding failures. Persisting all representations
+    // on every animation frame would put disk I/O on the cursor path.
+    func finish(at file: URL, wait: (TimeInterval) -> Void = Thread.sleep(forTimeInterval:)) throws {
+        for delay in [0.05, 0.2] {
+            do { try restore(); return }
+            catch { wait(delay) }
+        }
+        var delay = 1.0
+        while true {
+            do { try restore(); return }
+            catch let failure {
+                do {
+                    let data = try PropertyListEncoder().encode(entries)
+                    try data.write(to: file, options: .atomic)
+                } catch {
+                    // Disk failure: retain the only copy and the exclusive lock.
+                    // The parent's bounded wait still lets the menu app exit.
+                    wait(delay)
+                    delay = min(30, delay * 2)
+                    continue
+                }
+                throw failure
+            }
+        }
     }
 }

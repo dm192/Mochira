@@ -18,6 +18,8 @@ Only one copy per user can apply a theme. Close the other copy before retrying. 
 
 Use Xcode 15+ and Python 3.10+ in a virtual environment. In the menu bar, toggle Mochira cursors and click feedback independently. The experimental theme uses private macOS APIs and only changes registered roles it can restore. Custom cursors and the 30-frame beach ball retain their own appearance. Busy animations use 24 frames per 792 ms. Disable the theme or quit normally to restore the previous cursors. After a forced quit, sign out and back in if necessary.
 
+If restoration keeps failing, the helper saves pending backups in `recovery-v1.plist`. Keep this file. Enabling the theme again retries recovery before applying new cursors. If recovery cannot be verified, the theme stays off.
+
 ```sh
 python3 -m pip install Pillow resvg-py
 python3 platforms/macos/build.py --dmg

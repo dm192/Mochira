@@ -83,20 +83,24 @@ struct CursorImage {
               duration == other.duration, images.count == other.images.count else { return false }
         // A Retina-only change is still a change of ownership.
         return zip(images, other.images).allSatisfy { a, b in
-            a.width == b.width && a.height == b.height && Self.pixels(a) == Self.pixels(b)
+            guard a.width == b.width, a.height == b.height else { return false }
+            let pixels = Self.pixels(a)
+            return !pixels.isEmpty && pixels == Self.pixels(b)
         }
     }
 
     static func pixels(_ image: CGImage) -> [UInt8] {
         var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        bytes.withUnsafeMutableBytes { buffer in
+        let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
             let context = CGContext(data: buffer.baseAddress, width: image.width, height: image.height,
                                     bitsPerComponent: 8, bytesPerRow: image.width * 4,
                                     space: CGColorSpaceCreateDeviceRGB(),
                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            guard let context else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            return true
         }
-        return bytes
+        return drawn ? bytes : []
     }
 }
 
@@ -178,7 +182,7 @@ final class CursorTheme {
     }
 
     func apply(_ catalog: CursorCatalog, points: Int = 24) throws {
-        guard !active else { return }
+        guard !active else { throw ThemeError.busy }
         let images = try catalog.assets.mapValues { try $0.cursor(points: points) }
         var changes: [(String, CursorImage, CursorImage)] = []
         var hasArrow = false
@@ -233,10 +237,68 @@ final class CursorTheme {
         }
     }
 
+    func recover(at file: URL) throws {
+        try restoration.recover(at: file)
+    }
+
+    func finish(at file: URL) throws {
+        try restoration.finish(at: file)
+    }
+
     func restore() throws {
         visible.removeAll()
         pressedNames.removeAll()
         backups.removeAll()
         try restoration.restore()
+    }
+}
+
+// Store the same premultiplied RGBA samples used by matches(). An encoded
+// preview or a single resolution would lose Retina data or animation frames.
+extension CursorImage: Codable {
+    private struct Bitmap: Codable {
+        let width, height: Int
+        let rgba: Data
+
+        func decode() throws -> CGImage {
+            guard width > 0, height > 0, width <= rgba.count / 4,
+                  height == rgba.count / (width * 4), rgba.count == width * 4 * height,
+                  let provider = CGDataProvider(data: rgba as CFData),
+                  let image = CGImage(width: width, height: height, bitsPerComponent: 8,
+                                      bitsPerPixel: 32, bytesPerRow: width * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: .init(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                                      provider: provider, decode: nil, shouldInterpolate: false,
+                                      intent: .defaultIntent) else { throw ThemeError.invalid }
+            return image
+        }
+    }
+
+    private struct Snapshot: Codable {
+        let size: CGSize
+        let hot: CGPoint
+        let frames: Int
+        let duration: Double
+        let images: [Bitmap]
+    }
+
+    func encode(to encoder: Encoder) throws {
+        let bitmaps = try images.map { image -> Bitmap in
+            let pixels = Self.pixels(image)
+            guard !pixels.isEmpty else { throw ThemeError.invalid }
+            return Bitmap(width: image.width, height: image.height, rgba: Data(pixels))
+        }
+        try Snapshot(size: size, hot: hot, frames: frames, duration: duration,
+                     images: bitmaps).encode(to: encoder)
+    }
+
+    init(from decoder: Decoder) throws {
+        let saved = try Snapshot(from: decoder)
+        guard saved.size.width.isFinite, saved.size.height.isFinite,
+              saved.size.width > 0, saved.size.height > 0,
+              saved.hot.x.isFinite, saved.hot.y.isFinite, saved.duration.isFinite,
+              saved.frames > 0, !saved.images.isEmpty else { throw ThemeError.invalid }
+        self.init(size: saved.size, hot: saved.hot, frames: saved.frames,
+                  duration: saved.duration, images: try saved.images.map { try $0.decode() })
     }
 }

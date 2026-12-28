@@ -1,5 +1,6 @@
 # Unreleased
 
+- Recover partially written macOS cursors and save unresolved backups for the next theme session.
 - Experimental macOS menu bar app with a reversible cursor theme, passive click feedback and five languages.
 - Serialize macOS theme changes, check restoration after partial writes and keep menu controls responsive during helper shutdown.
 - Ubuntu 24.04 Mutter 46 and Kubuntu 24.04 / 26.04 KWin Wayland recipes, with XWayland application checks.

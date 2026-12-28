@@ -19,9 +19,13 @@ macOS 13 is the deployment target. The contributor tested the original port on A
 
 ## Safe theme changes
 
-Only one helper per user can change system cursors at a time. The helper holds an advisory lock in `~/Library/Application Support/io.github.dm192.Mochira/` until restoration finishes. The empty lock file remains after exit. Never remove it to force a second session. Close the other instance first.
+Only one helper per user can change system cursors at a time. The helper holds an advisory lock in `~/Library/Application Support/io.github.dm192.Mochira/` until restoration finishes or the remaining backups are saved. The empty lock file remains after exit. Never remove it to force a second session. Close the other instance first.
 
-The helper keeps originals in memory. It verifies each write, records what the system actually returned, and checks for later changes by other theme managers before restoring. It retries unresolved registrations. Quitting the menu app closes the control pipe even if the app crashes. Killing the helper itself can lose the backups. If restoration fails, disable the theme and sign out and back in.
+During normal use the helper keeps original images in memory. Closing the menu app or losing its control pipe starts restoration. Even if a write reports an error, the helper reads back the result before retrying. If the live image later differs from that snapshot, the helper respects the newer theme.
+
+After repeated failures the helper saves only unresolved roles to `recovery-v1.plist` beside the lock file. It includes all image resolutions, frame timing and hotspots. If saving fails, the helper retains the lock and retries with increasing delays. Force-quitting the helper before the file is saved can still lose the in-memory originals.
+
+To retry, enable the theme again. The next helper checks the saved journal before taking a fresh snapshot. It stops activation if it cannot verify ownership, read the journal or complete recovery. A detected change by another theme manager also cancels that activation. Keep the journal intact. If the display remains incorrect, disable the theme and sign out and back in. The separate highlight works with the theme off.
 
 The menu app waits up to ten seconds for startup and five seconds for shutdown without blocking event delivery. On timeout it reports the failure and leaves the helper free to finish restoring. A stalled helper may still hold the lock. The optional press scaling can lag or be invisible when WindowServer caches the active image. The passive highlight can run with the theme disabled.
 
