@@ -18,6 +18,8 @@ final class Preferences: ObservableObject {
     @Published var login = false
 
     init() {
+        // The system theme is opt-in. Feedback can start without touching
+        // WindowServer registrations or launching a theme helper.
         store.register(defaults: ["feedback": true, "shrink": true, "size": 24,
                                   "intensity": 1.0, "speed": 1.0, "rgb": 0xff66aa])
         theme = store.bool(forKey: "theme")
@@ -70,6 +72,8 @@ struct PreferencesView: View {
     let catalog: CursorCatalog?
     @State private var preview = false
 
+    // Preview uses bundled artwork only. Changing the preview animation
+    // must never register a cursor with WindowServer.
     private func sample(_ key: String) -> some View {
         let size = CGFloat(prefs.size)
         return Group {
@@ -87,6 +91,9 @@ struct PreferencesView: View {
         Form {
             Section {
                 Toggle(prefs.text("cursors"), isOn: $prefs.theme)
+                Text(prefs.text("macThemeHint"))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Picker(prefs.text("size"), selection: $prefs.size) {
                     ForEach(Preferences.sizes, id: \.self) { size in
                         Text(String(size)).tag(size)
@@ -128,6 +135,6 @@ struct PreferencesView: View {
                 }
                 Toggle(prefs.text("start"), isOn: Binding(get: { prefs.login }, set: setLogin))
             }
-        }.formStyle(.grouped).frame(width: 510, height: 550)
+        }.formStyle(.grouped).frame(width: 510, height: 610)
     }
 }

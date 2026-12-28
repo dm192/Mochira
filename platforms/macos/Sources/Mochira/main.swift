@@ -89,7 +89,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return item
         }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        menu.addItem(withTitle: "Mochira " + version, action: nil, keyEquivalent: "")
+        menu.addItem(withTitle: "Mochira " + version + " · " + prefs.text("macExperimental"),
+                     action: nil, keyEquivalent: "")
         add("cursors", #selector(toggleTheme)).state = prefs.theme ? .on : .off
         add("feedback", #selector(toggleFeedback)).state = prefs.feedback ? .on : .off
         _ = add("settings", #selector(openSettings), ",")
@@ -174,6 +175,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let bit: Int32 = event.type == .leftMouseDown ? 1 : 2
             tick(pulse.buttons | bit)
             guard timer == nil else { return }
+            // React immediately to a down event, then sample both buttons while
+            // dragging. Common modes keep the timer active during menu tracking.
             let clock = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in
                 self?.tick(Int32(NSEvent.pressedMouseButtons & 3))
             }

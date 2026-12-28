@@ -68,6 +68,8 @@ static void prepare(Shape *s) {
     }
 }
 
+// Bilinear sampling uses transparent pixels outside the mask. Clamping
+// to the edge instead would stretch opaque strokes during the rebound.
 static double sample(const Shape *s, double u, double v) {
     int x = (int)floor(u), y = (int)floor(v);
     double fx = u-x, fy = v-y;

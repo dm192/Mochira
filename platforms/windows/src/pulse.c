@@ -71,6 +71,8 @@ static void tick(HWND hwnd) {
     static HCURSOR cached;
     static double refreshed;
     static BOOL settled;
+    // Sample only the high bit for current button state. A short tap can
+    // fall between ticks, so animation counts cannot measure delivered clicks.
     int buttons = (GetAsyncKeyState(VK_LBUTTON) & 0x8000 ? 1 : 0) |
                   (GetAsyncKeyState(VK_RBUTTON) & 0x8000 ? 2 : 0);
     LARGE_INTEGER ticks, frequency;
@@ -91,6 +93,8 @@ static void tick(HWND hwnd) {
     }
     POINT dst = {info.ptScreenPos.x - shape.hot_x - PAD,
                  info.ptScreenPos.y - shape.hot_y - PAD};
+    // During a steady drag the bitmap is unchanged. Move it without
+    // activating the window or uploading the same pixels again.
     if (settled && !changed && pulse.light == 1. && buttons) {
         SetWindowPos(hwnd, NULL, dst.x, dst.y, 0, 0, SWP_NOACTIVATE | SWP_NOSIZE | SWP_NOZORDER);
         return;
@@ -127,6 +131,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev, LPSTR cmd, int show) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     WNDCLASSW cls = {.lpfnWndProc = handler, .hInstance = instance, .lpszClassName = L"MochiraOverlay"};
     if (!RegisterClassW(&cls)) return 1;
+    // The layered window paints only. Keep tray commands on a separate
+    // owner so the pointer overlay never needs focus or mouse input.
     HWND hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT |
                                 WS_EX_TOPMOST | WS_EX_TOOLWINDOW, cls.lpszClassName,
                                 L"Mochira", WS_POPUP, 0, 0, SIDE, SIDE,

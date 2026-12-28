@@ -10,9 +10,11 @@ Compare the file digest with SHA256SUMS on the same Release. The 49 states inclu
 
 ## macOS 13+
 
+> **Experimental macOS app.** The system theme is optional. Leave it off to use only the click highlight.
+
 macOS 13 is the deployment target. The original port was tested on Apple silicon with macOS 27.2. Older systems and Intel hardware remain unverified. The universal DMG contains an ad hoc signed app without Apple notarization.
 
-Only one copy per user can apply a theme. Close the other copy before retrying. The helper attempts restoration if the menu app crashes. Avoid force-quitting the helper. Native press scaling may be delayed or invisible because of system caching. You can use the highlight alone.
+Only one copy per user can apply a theme. Close the other copy before retrying. The helper attempts restoration if the menu app crashes. Avoid force-quitting the helper. Native press scaling may be delayed or invisible because of system caching.
 
 Use Xcode 15+ and Python 3.10+ in a virtual environment. In the menu bar, toggle Mochira cursors and click feedback independently. The experimental theme uses private macOS APIs and only changes registered roles it can restore. Custom cursors and the 30-frame beach ball retain their own appearance. Busy animations use 24 frames per 792 ms. Disable the theme or quit normally to restore the previous cursors. After a forced quit, sign out and back in if necessary.
 
@@ -35,6 +37,8 @@ Extract the Xcursor archive under `~/.local/share/icons/` and choose Mochira in 
 On Ubuntu 24.04, select Mochira in GNOME Tweaks under Appearance → Cursor. On Kubuntu 24.04 (Plasma 5.27) and 26.04 (Plasma 6), open System Settings, search for Cursors, select Mochira and apply.
 
 ### X11 · Xorg (Experimental)
+
+> **Before installing** make sure you can reach a text console (Ctrl+Alt+F3). The installer changes the login manager for all users. Physical GPU cursors and real logins still need testing. If graphical login fails, run `bash rollback.sh` from the Tools directory and reboot.
 
 The Xorg patch shrinks the cursor on left or right press, holds during a drag and restores it after the last release. Use only on a test machine with an existing X11 session. XWayland uses Mutter or KWin.
 

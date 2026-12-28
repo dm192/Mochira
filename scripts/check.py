@@ -26,6 +26,12 @@ for tag in langs:
                   'Kubuntu 24.04', 'Plasma 5.27', 'Plasma 6', 'KWin', 'X11', 'Xorg', 'install.sh sddm', 'install.sh gdm', 'XWayland',
                   'verify.sh', 'rollback.sh', 'scripts/check.py', f'{tag}.md'):
         assert token in guide, (tag,token)
+    # The menu and settings use the shared locale catalog. A missing key
+    # would otherwise surface as an untranslated identifier in AppKit.
+    marker = messages['macExperimental']
+    assert marker in messages['cursors'] and marker in messages['shrink'], tag
+    assert 'macOS' in messages['macThemeHint'], tag
+    assert 'Ctrl+Alt+F3' in guide and '## macOS 13+' in guide, tag
     assert 'ppy Pty Ltd' in messages['notice']
     legal = (terms/f'{tag}.md').read_text(encoding='utf8')
     assert re.findall(r'^## (\d+)\.', legal, re.M) == list(map(str,range(1,19)))
@@ -67,6 +73,9 @@ for key, path in targets().items():
         assert t['experimental'] and list(t['requires']) == ['xserver-xorg-core']
         assert {'-Dxcsecurity=true', '-Dsuid_wrapper=false'} <= set(t['options'])
         assert t['requires']['xserver-xorg-core'].split(':')[-1] == Path(t['patches']).name
+        # Explain the login-manager override before the first privilege prompt.
+        installer = (backend/'scripts/install.sh').read_text()
+        assert installer.index('Experimental Xorg') < installer.index('sudo ')
         for script in ('manage', 'launch', *t['scripts']):
             subprocess.check_call(['sh' if script == 'launch' else 'bash', '-n', backend/'scripts'/script])
     if backend.name == 'kwin':

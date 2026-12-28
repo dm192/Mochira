@@ -18,6 +18,12 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 dpkg-deb -x "$DEB" "$tmp"
 cmp "$tmp$dir/Xorg" native/Xorg
+cat >&2 <<NOTICE
+Experimental Xorg feedback for test machines. This changes $manager for all users.
+Only your account gets the feedback autostart entry. Real GPU and login tests are pending.
+Keep these Tools available. If login fails, use Ctrl+Alt+F3, sign in as this user,
+run bash rollback.sh from this directory and reboot.
+NOTICE
 sudo apt-get install "./$DEB"
 if ! sudo "$dir/manage" "$manager"; then
     echo 'Activation failed. Inspect the configuration and run bash rollback.sh.'

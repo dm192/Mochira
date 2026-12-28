@@ -27,6 +27,8 @@ def cur(frame, hot):
     data = bytearray()
     for n in SIZES:
         image = frame.resize((n, n), Image.Resampling.LANCZOS).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        # CUR stores a bottom-up color bitmap followed by a 1-bit AND mask.
+        # Both count toward the DIB height. Mask rows are DWORD-aligned.
         stride = (n + 31) // 32 * 4
         mask = bytearray(stride * n)
         for i, alpha in enumerate(image.getchannel('A').tobytes()):
@@ -42,6 +44,7 @@ def cur(frame, hot):
     return bytes(entries + data)
 
 
+# RIFF chunks start on even boundaries. Padding is outside the payload length.
 def chunk(tag, payload):
     return tag + pack('<I', len(payload)) + payload + bytes(len(payload) % 2)
 

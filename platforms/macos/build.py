@@ -36,6 +36,8 @@ def resources():
     for name in ['LICENSE', 'NOTICE', 'CREDITS.md']:
         shutil.copy(ROOT / name, RES)
     shutil.copytree(ROOT / 'licenses', RES / 'licenses', dirs_exist_ok=True)
+    # Share translations with the tray app. The macOS bundle uses script
+    # identifiers for Chinese while the source files use region tags.
     for path in (ROOT / 'platforms/windows/locales').glob('*.json'):
         lang = {'zh-CN': 'zh-Hans', 'zh-TW': 'zh-Hant'}.get(path.stem, path.stem)
         folder = RES / f'{lang}.lproj'
@@ -66,6 +68,8 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+', args.version):
         parser.error('Expected x.y.z')
+    print("Experimental macOS build. The app uses ad hoc signing without Apple notarization.")
+    print("The optional system theme uses private APIs. Press scaling may not be visible.")
     package = Path(__file__).resolve().parent
     build = ['swift', 'build', '--package-path', str(package), '-c', 'release']
     if args.dmg:

@@ -76,6 +76,9 @@ def main():
         if len(found) != 1:
             sys.exit('No unique exact match. Inspect --list-targets and installed package versions.')
         target = found[0]
+        if json.loads(target.read_text()).get('experimental'):
+            print(f'Experimental target {target.stem} is for testing only and excluded from releases.',
+                  file=sys.stderr, flush=True)
         sp.check_call([sys.executable,target.parents[1]/'scripts/build.py',target])
 
 

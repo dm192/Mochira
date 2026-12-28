@@ -49,6 +49,8 @@ POINTER = (2.5,1.7)
 SHORT = (2.3,1.6)
 shapes = {}
 groups = {}
+# All exporters use the same 24-unit design grid. Keep the hotspot in that
+# grid until each format rounds to its own pixel or point size.
 def add(group,key,label,art,hot=(12,12)):
     groups.setdefault(group,[]).append(key)
     shapes[key] = (label, art if isinstance(art,list) else [art], hot)
@@ -177,6 +179,8 @@ for label,key in {
 def packed(*a): return struct.pack('<'+'I'*len(a),*a)
 def xcursor(frames,hot,dest):
     data=bytearray(); table=bytearray()
+    # Xcursor stores one 12-byte entry per size and frame. Chunk offsets are
+    # absolute, so reserve the entire table before calculating the first one.
     header_size=16+12*len(SIZES)*len(frames)
     for n in SIZES:
         x,y=(min(n-1,round(k*n/24)) for k in hot)
@@ -184,11 +188,15 @@ def xcursor(frames,hot,dest):
             pix=frame.resize((n,n),Image.Resampling.LANCZOS)
             table.extend(packed(0xfffd0002,n,header_size+len(data)))
             data.extend(packed(36,0xfffd0002,n,1,n,n,x,y,DELAYS[i] if len(frames)>1 else 0))
+            # Pillow supplies straight RGBA. Little-endian Xcursor stores
+            # premultiplied ARGB words, with blue first in memory.
             for r,g,b,a in struct.iter_unpack('4B', pix.tobytes()):
                 data.extend(bytes(((b*a+127)//255,(g*a+127)//255,(r*a+127)//255,a)))
     dest.write_bytes(b'Xcur'+packed(16,0x10000,len(SIZES)*len(frames))+table+data)
 
 def render(atlas=BUILD/"cursor-atlas.svg", *, use_resvg=False):
+    # Flatten once and reuse this order when slicing the rasterized atlas.
+    # Changing the order on only one side silently swaps animation frames.
     entries=[(key,el) for key,(_,frames,_) in shapes.items() for el in frames]
     cols=10; rows=math.ceil(len(entries)/cols)
     parts=[f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{cols*C}" height="{rows*C}" viewBox="0 0 {cols*24} {rows*24}">']

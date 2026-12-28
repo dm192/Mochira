@@ -10,6 +10,8 @@ int main(int argc, char **argv)
     if (!type || strcmp(type, "x11"))
         return 1;
     Display *display = XOpenDisplay(NULL);
+    // Only look up the marker. Creating it here would make a stock server
+    // pass its own compatibility check.
     if (!display || XInternAtom(display, "_MOCHIRA_XORG_V1", True) == None)
         return 1;
     Atom selection = XInternAtom(display, "_MOCHIRA_XORG_FEEDBACK", False);
@@ -23,6 +25,8 @@ int main(int argc, char **argv)
     }
     if (argc != 1 || current != None)
         return 1;
+    // The unmapped window keeps the selection alive until logout or --stop.
+    // Closing the connection also clears ownership if the helper crashes.
     Window owner = XCreateSimpleWindow(display, DefaultRootWindow(display),
                                        0, 0, 1, 1, 0, 0, 0);
     XSetSelectionOwner(display, selection, owner, CurrentTime);

@@ -28,6 +28,8 @@ ROLES = {
 
 
 def sheet(frames, pixels):
+    # Each image representation is a vertical strip at one resolution.
+    # Keep the same frame order and count across display scales.
     strip = Image.new('RGBA', (pixels, pixels * len(frames)))
     for i, image in enumerate(frames):
         frame = image.resize((pixels, pixels), Image.Resampling.LANCZOS)

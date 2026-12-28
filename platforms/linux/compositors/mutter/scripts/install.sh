@@ -47,6 +47,8 @@ mkdir -p "$state" "$(dirname "$drop")"
 cp "$stock" "$state/"
 cp target.env "$state/"
 install -m755 session.sh "$state/session"
+# Remember whether the old extension was enabled before disabling it.
+# Rollback should never opt a user into the retired feedback path.
 echo disabled >"$state/extension"
 if grep -qx 'osu-click@local' <<<"$extensions"; then echo enabled >"$state/extension"; fi
 touch "$state/installed" "$state/native-click"

@@ -14,6 +14,8 @@ static HWND overlay;
 static BOOL inDialog;
 #define T(k) text[lang][TXT_##k]
 
+// Zero follows the Windows UI language. Explicit choices are one-based
+// in the registry so switching back to automatic needs no extra flag.
 static void language(void) {
     DWORD bytes = sizeof(choice);
     if (RegGetValueW(HKEY_CURRENT_USER, settings, L"Language", RRF_RT_REG_DWORD,
@@ -120,6 +122,8 @@ static void menu(HWND hwnd) {
 }
 
 static LRESULT CALLBACK owner(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
+    // Explorer drops icons on restart. Its notification can arrive before
+    // the tray accepts new icons, so retry on the owner window timer.
     if (taskbar && msg == taskbar) {
         if (!Shell_NotifyIconW(NIM_ADD,&tray)) SetTimer(hwnd,2,1000,NULL);
         return 0;

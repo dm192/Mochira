@@ -14,6 +14,8 @@ final class CursorMask {
               let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
               source.width <= MAX_CURSOR, source.height <= MAX_CURSOR else { return false }
         let width = source.width, height = source.height
+        // AppKit positions the panel in points. The shared C mask uses pixels,
+        // so both padding and the hotspot must follow the current display scale.
         let sx = CGFloat(width) / image.size.width
         let sy = CGFloat(height) / image.size.height
         let padX = CGFloat(PAD) / sx
@@ -42,6 +44,8 @@ final class CursorMask {
         if rgb != 0xff66aa {
             tint(&pixels, shape.width + 2 * Int32(PAD), Int32(height), UInt32(rgb & 0xffffff))
         }
+        // The C renderer advances by SIDE pixels even for narrow cursors.
+        // Using the visible width as the row stride would skew the image.
         let stride = Int(SIDE) * 4
         let data = pixels.withUnsafeBytes { Data($0.prefix(stride * height)) }
         let format = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue

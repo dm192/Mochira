@@ -187,6 +187,8 @@ if os.environ.get('NATIVE'):
     print('PASS: native shrink and recovery, repeatable GTK events')
     raise SystemExit
 
+# Compare the ordered widget trace as well as the totals. A missing
+# release and a later extra release can otherwise cancel each other out.
 if os.environ.get('BASELINE'):
     assert json.dumps(run()) == Path('dist/native-events.json').read_text()
     print('PASS: native and stock widget events match')
