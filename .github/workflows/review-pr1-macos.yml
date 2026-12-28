@@ -1,0 +1,47 @@
+name: PR 1 isolated macOS verification
+on:
+  push:
+    branches:
+      - review/macos-pr1-0e851fc
+    paths:
+      - .github/workflows/review-pr1-macos.yml
+permissions: {}
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch exact reviewed public commit without credentials
+        run: |
+          set -euxo pipefail
+          git init candidate
+          git -C candidate fetch --depth=1 https://github.com/orangeZSCB/Mochira.git 0e851fc47011c8d3c0529bdfb6e60eb1ba5a5963
+          git -C candidate checkout --detach FETCH_HEAD
+          test "$(git -C candidate rev-parse HEAD)" = "0e851fc47011c8d3c0529bdfb6e60eb1ba5a5963"
+          sw_vers
+          uname -m
+          xcodebuild -version
+          swift --version
+      - name: Build and verify universal app and DMG
+        working-directory: candidate
+        run: |
+          set -euxo pipefail
+          python3 -m venv "$RUNNER_TEMP/mochira-venv"
+          "$RUNNER_TEMP/mochira-venv/bin/python" -m pip install Pillow resvg-py
+          "$RUNNER_TEMP/mochira-venv/bin/python" platforms/macos/build.py --dmg
+          codesign --verify --strict dist/Mochira.app
+          lipo -archs dist/Mochira.app/Contents/MacOS/Mochira
+      - name: Run Swift regression suite
+        if: ${{ !cancelled() }}
+        working-directory: candidate
+        run: |
+          set -euxo pipefail
+          swift test --package-path platforms/macos
+      - name: Run repository consistency checks
+        if: ${{ !cancelled() }}
+        working-directory: candidate
+        run: |
+          python3 scripts/check.py
