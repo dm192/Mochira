@@ -38,6 +38,7 @@ def matches(t):
 
 
 def session_matches(backend):
+    """Route by the login session. XWayland clients use the host compositor."""
     session = os.getenv('XDG_SESSION_TYPE', '')
     if session == 'x11':
         return backend == 'xorg'

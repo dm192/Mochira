@@ -8,7 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let prefs = Preferences()
     private let overlay = Overlay()
     private var theme: ThemeSession?
-    private var monitor: Any?
+    private var monitors: [Any] = []
+    private var quitting = false
     private var timer: Timer?
     private var pulse = Pulse()
     private var settings: NSWindow?
@@ -39,18 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch key {
         case "theme", "size":
             stopAnimation()
-            do {
-                let previous = theme
-                theme = nil
-                try previous?.stop()
-                if prefs.theme { theme = try ThemeSession(points: prefs.size) }
-            } catch {
-                prefs.theme = false
-                showError("themeError", error)
-            }
+            refreshTheme()
         case "feedback":
-            if let monitor { NSEvent.removeMonitor(monitor) }
-            monitor = nil
+            for monitor in monitors { NSEvent.removeMonitor(monitor) }
+            monitors.removeAll()
             stopAnimation()
             if prefs.feedback { start() }
         case "shrink", "speed": stopAnimation()
@@ -58,6 +51,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         default: return
         }
         rebuildMenu()
+    }
+
+    // Multiple size or wake notifications during shutdown collapse into
+    // one restart using the latest preferences, after the helper exits.
+    private func refreshTheme() {
+        if let theme {
+            theme.stop()
+            return
+        }
+        guard prefs.theme, !quitting else { return }
+        do {
+            theme = try ThemeSession(points: prefs.size) { [weak self] error in
+                guard let self else { return }
+                self.theme = nil
+                if self.quitting {
+                    if let error { self.showError("themeError", error) }
+                    NSApp.reply(toApplicationShouldTerminate: true)
+                } else if let error {
+                    self.prefs.theme = false
+                    self.showError("themeError", error)
+                } else {
+                    self.refreshTheme()
+                }
+            }
+        } catch {
+            prefs.theme = false
+            showError("themeError", error)
+        }
     }
 
     private func rebuildMenu() {
@@ -140,13 +161,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         stopAnimation()
-        do { try theme?.stop() } catch { showError("themeError", error) }
-        return .terminateNow
+        quitting = true
+        guard let theme else { return .terminateNow }
+        theme.stop()
+        return .terminateLater
     }
 
     private func start() {
-        monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
-            guard let self else { return }
+        let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
+        let observe: (NSEvent) -> Void = { [weak self] event in
+            guard let self, !self.quitting else { return }
             let bit: Int32 = event.type == .leftMouseDown ? 1 : 2
             tick(pulse.buttons | bit)
             guard timer == nil else { return }
@@ -155,6 +179,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             RunLoop.main.add(clock, forMode: .common)
             timer = clock
+        }
+        // AppKit's global monitor excludes events destined for Mochira.
+        // The local monitor must always return the original event unchanged.
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: observe) {
+            monitors.append(global)
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { event in
+            observe(event)
+            return event
+        }) {
+            monitors.append(local)
         }
     }
 

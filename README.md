@@ -6,7 +6,7 @@
 
 Mochira brings an outlined pointer and 48 companion states to Linux and Windows. The waiting cursors animate at about 60 frames per second. Click feedback is optional and separate from the theme.
 
-On **macOS 13+**, install Pillow and resvg-py, build the experimental menu bar app with `python3 platforms/macos/build.py` and open `dist/Mochira.app`. Toggle the session cursor theme and click feedback independently. See the [macOS guide](docs/en/README.md#macos-13) for requirements and limitations.
+For the **experimental macOS port** (deployment target 13+, initially tested on Apple silicon with macOS 27.2), install Pillow and resvg-py, build the experimental menu bar app with `python3 platforms/macos/build.py` and open `dist/Mochira.app`. Toggle the session cursor theme and click feedback independently. See the [macOS guide](docs/en/README.md#macos-13) for requirements and limitations.
 
 ## Choose a [release download](https://github.com/dm192/Osu-Outline-Complete/releases)
 

@@ -1,4 +1,4 @@
-"""Package only after the native and stock Shell have delivered identical events."""
+"""Compare widget delivery with stock Mutter, KWin or Xorg before packaging."""
 from pathlib import Path
 import hashlib
 import json

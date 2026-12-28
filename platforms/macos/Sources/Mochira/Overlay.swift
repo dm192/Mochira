@@ -11,6 +11,8 @@ final class Overlay: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
+        // The visual panel can overlap a control during a drag. Leave hit
+        // testing and focus entirely with the underlying application.
         ignoresMouseEvents = true
         hidesOnDeactivate = false
         level = .screenSaver

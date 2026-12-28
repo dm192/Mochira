@@ -40,10 +40,6 @@ struct CursorCatalog: Decodable {
     let assets: [String: Asset]
 }
 
-enum ThemeError: Error {
-    case invalid, unavailable, registration(String)
-}
-
 struct CursorImage {
     var size: CGSize
     var hot: CGPoint
@@ -84,9 +80,11 @@ struct CursorImage {
     // Compare normalized pixels, since WindowServer can change the bitmap format.
     func matches(_ other: CursorImage) -> Bool {
         guard size == other.size, hot == other.hot, frames == other.frames,
-              let a = images.first, let b = other.images.first,
-              a.width == b.width, a.height == b.height else { return false }
-        return Self.pixels(a) == Self.pixels(b)
+              duration == other.duration, images.count == other.images.count else { return false }
+        // A Retina-only change is still a change of ownership.
+        return zip(images, other.images).allSatisfy { a, b in
+            a.width == b.width && a.height == b.height && Self.pixels(a) == Self.pixels(b)
+        }
     }
 
     static func pixels(_ image: CGImage) -> [UInt8] {
@@ -148,9 +146,8 @@ struct CursorRegistry {
 
 final class CursorTheme {
     private let registry: CursorRegistry
-    private let global: Bool
+    private let restoration: Restoration<CursorImage>
     private struct Backup {
-        let original: CursorImage
         let base: CursorImage
         var applied: CursorImage
         var percent = 100
@@ -158,11 +155,13 @@ final class CursorTheme {
     private var backups: [String: Backup] = [:]
     private var visible: [Data: Set<String>] = [:]
     private var pressedNames: Set<String> = []
-    var active: Bool { !backups.isEmpty }
+    var active: Bool { restoration.active }
 
     init(registry: CursorRegistry, global: Bool) {
         self.registry = registry
-        self.global = global
+        restoration = Restoration(read: registry.current, write: { name, cursor in
+            try registry.install(name, cursor, global: global)
+        }, matches: { $0.matches($1) })
     }
 
     // On macOS 26/27 writes to legacy names may succeed without taking effect.
@@ -197,13 +196,10 @@ final class CursorTheme {
         }
         do {
             for (name, original, image) in changes {
-                try registry.install(name, image, global: global)
-                backups[name] = Backup(original: original, base: image, applied: image)
+                try restoration.install(name, original: original, image: image)
+                backups[name] = Backup(base: image, applied: image)
                 if image.frames == 1, let first = image.images.first {
                     visible[Data(CursorImage.pixels(first)), default: []].insert(name)
-                }
-                guard let actual = registry.current(name), image.matches(actual) else {
-                    throw ThemeError.registration(name)
                 }
             }
         } catch {
@@ -229,7 +225,7 @@ final class CursorTheme {
             guard var backup = backups[name], backup.percent != amount,
                   let live = registry.current(name), live.matches(backup.applied) else { continue }
             let frame = try backup.base.pressed(amount)
-            try registry.install(name, frame, global: global)
+            try restoration.install(name, original: backup.base, image: frame)
             backup.applied = frame
             backup.percent = amount
             backups[name] = backup
@@ -240,17 +236,7 @@ final class CursorTheme {
     func restore() throws {
         visible.removeAll()
         pressedNames.removeAll()
-        for (name, backup) in backups {
-            guard let current = registry.current(name) else { continue }
-            // Respect changes made by another theme manager while Mochira ran.
-            if current.matches(backup.applied) {
-                do {
-                    try registry.install(name, backup.original, global: global)
-                    guard let restored = registry.current(name), restored.matches(backup.original) else { continue }
-                } catch { continue }
-            }
-            backups.removeValue(forKey: name)
-        }
-        if let failed = backups.keys.first { throw ThemeError.registration(failed) }
+        backups.removeAll()
+        try restoration.restore()
     }
 }

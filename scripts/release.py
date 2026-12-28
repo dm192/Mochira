@@ -12,6 +12,7 @@ for key, path in targets().items():
     t = json.loads(path.read_text())
     if (t['distribution'], t['arch'], t['package']) != ('ubuntu','amd64','deb'):
         raise SystemExit('Missing CI runner for '+key)
+    # The manual test matrix exercises experimental targets without publishing them.
     if t.get('experimental') and sys.argv[1:] != ['--test-matrix']:
         continue
     rows.append(dict(target=key, release=t['release']))
