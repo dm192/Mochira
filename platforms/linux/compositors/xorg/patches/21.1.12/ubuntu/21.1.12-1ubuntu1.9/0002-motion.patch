@@ -1,0 +1,191 @@
+--- a/mi/mipointer.c
++++ b/mi/mipointer.c
+@@ -55,6 +55,79 @@
+ #include   <X11/Xproto.h>
+ #include   "misc.h"
+ #include   "windowstr.h"
++#include "propertyst.h"
++#include <string.h>
++
++/* MOT1: three button masks, four tracks, 65 samples per track.
++ * Read only fixed offsets. Invalid or absent profiles retain classic feedback. */
++typedef struct {
++    unsigned char table[3952];
++    unsigned mask, drag_at;
++    float x, y, scale, tint, start_scale, start_tint;
++    int custom, dragging;
++} MochiraMotion;
++
++static inline void
++motion_begin(MochiraMotion *m, unsigned mask, float x, float y, float scale, float tint)
++{
++    if (mask)
++        m->mask = mask;
++    m->dragging = 0;
++    m->x = x;
++    m->y = y;
++    m->start_scale = scale;
++    m->start_tint = tint;
++}
++
++static inline int
++motion_step(MochiraMotion *m, int held, unsigned elapsed, float x, float y)
++{
++    const unsigned char *track, *sample;
++    unsigned duration, index;
++    float blend;
++    if (!m->mask || m->mask > 3)
++        return 0;
++    track = m->table + 4 + (m->mask - 1) * 1316;
++    if (!track[3]) {
++        m->scale = 1;
++        m->tint = 0;
++        return 0;
++    }
++    if (!held)
++        track += 987;
++    else {
++        if (!m->dragging && ((x-m->x)*(x-m->x) + (y-m->y)*(y-m->y) > 4)) {
++            m->dragging = 1;
++            m->drag_at = elapsed;
++        }
++        duration = track[0] + 256u * track[1];
++        if (m->dragging) {
++            elapsed -= m->drag_at;
++            track += 658;
++        } else if (elapsed >= duration) {
++            elapsed -= duration;
++            track += 329;
++        }
++    }
++    duration = track[0] + 256u * track[1];
++    index = (!duration || (track[2] && elapsed >= duration * track[2]))
++        ? 64 : 64 * (elapsed % duration) / duration;
++    if (!held && (index == 64 || !track[2])) {
++        m->scale = 1;
++        m->tint = 0;
++        return 0;
++    }
++    sample = track + 4 + 5 * index;
++    blend = held ? 0 : 1 - index / 64.f;
++    m->scale = sample[0] / 100.f + blend * (m->start_scale - track[4] / 100.f);
++    m->tint = sample[1] / 255.f + blend * (m->start_tint - track[5] / 255.f);
++    if (m->scale < .5f) m->scale = .5f;
++    if (m->scale > 1.5f) m->scale = 1.5f;
++    if (m->tint < 0) m->tint = 0;
++    if (m->tint > 1) m->tint = 1;
++    return 1;
++}
++
+ #include   "pixmapstr.h"
+ #include   "mi.h"
+ #include   "scrnintstr.h"
+@@ -77,6 +150,7 @@
+     int x, y;                   /* hot spot location */
+     int devx, devy;             /* sprite position */
+     Bool generateEvent;         /* generate an event during warping? */
++    MochiraMotion motion;
+     OsTimerPtr pulseTimer;
+     CARD32 pulseStart;
+     Bool held, repaint;
+@@ -127,6 +201,7 @@
+ 
+     /* Runtime control is scoped to the login's selection owner. */
+     MakeAtom("_MOCHIRA_XORG_CONTROL_V1", sizeof("_MOCHIRA_XORG_CONTROL_V1") - 1, TRUE);
++    MakeAtom("_MOCHIRA_XORG_MOTION_V2", sizeof("_MOCHIRA_XORG_MOTION_V2") - 1, TRUE);
+     MakeAtom("_MOCHIRA_XORG_V1", sizeof("_MOCHIRA_XORG_V1") - 1, TRUE);
+     if (!dixRegisterPrivateKey(&miPointerScreenKeyRec, PRIVATE_SCREEN, 0))
+         return FALSE;
+@@ -429,15 +504,30 @@
+ /* A session client owns this selection. No configuration files are
+  * read by the server, and no client cursor or input event is modified. */
+ static Bool
+-pulseEnabled(void)
++pulseEnabled(MochiraMotion *motion)
+ {
+     const char name[] = "_MOCHIRA_XORG_FEEDBACK";
+     Atom atom = MakeAtom(name, sizeof(name) - 1, FALSE);
+     Selection *s;
+ 
+     for (s = CurrentSelections; atom && s; s = s->next)
+-        if (s->selection == atom && s->pWin)
++        if (s->selection == atom && s->pWin) {
++            if (motion) {
++                const char key[] = "_MOCHIRA_XORG_MOTION_V2";
++                Atom property = MakeAtom(key, sizeof(key)-1, FALSE);
++                PropertyPtr prop;
++                motion->custom = 0;
++                for (prop = wUserProps(s->pWin); prop; prop = prop->next) {
++                    if (prop->propertyName == property && prop->format == 8 &&
++                        prop->size == 3952 && !memcmp(prop->data, "MOT1", 4)) {
++                        memcpy(motion->table, prop->data, 3952);
++                        motion->custom = 1;
++                        break;
++                    }
++                }
++            }
+             return TRUE;
++        }
+     return FALSE;
+ }
+ 
+@@ -445,7 +535,7 @@
+ miPulseActive(DeviceIntPtr dev)
+ {
+     miPointerPtr p = MIPOINTER(dev);
+-    return p && p->tint > 0;
++    return p && (p->tint > 0 || p->shrink != 0);
+ }
+ 
+ Bool
+@@ -475,9 +565,14 @@
+ 
+     if (!p)
+         return 0;
+-    if (!pulseEnabled()) {
++    if (!pulseEnabled(NULL)) {
+         p->held = FALSE;
+         p->shrink = p->tint = 0;
++    }
++    else if (p->motion.custom) {
++        motion_step(&p->motion, p->held, now - p->pulseStart, p->x, p->y);
++        p->shrink = 1 - p->motion.scale;
++        p->tint = p->motion.tint;
+     }
+     else {
+         if (p->held && p->tint == 1)
+@@ -488,7 +583,7 @@
+     miPointerInvalidateSprite(dev);
+     miPointerUpdateSprite(dev);
+     p->repaint = FALSE;
+-    return (p->held || p->tint > 0) ? 16 : 0;
++    return (p->held || p->tint > 0 || p->shrink != 0) ? 16 : 0;
+ }
+ 
+ void
+@@ -498,10 +593,14 @@
+     Bool held = !!(dev->button->state & (Button1Mask | Button3Mask));
+     CARD32 now;
+ 
+-    if (!p || held == p->held || (held && !pulseEnabled()))
++    unsigned mask = ((dev->button->state & Button1Mask) ? 1 : 0) |
++                    ((dev->button->state & Button3Mask) ? 2 : 0);
++    if (!p || (held == p->held && (!held || mask == p->motion.mask)) ||
++        (held && !pulseEnabled(&p->motion)))
+         return;
+     now = GetTimeInMillis();
+-    if (p->pulseTimer)
++    motion_begin(&p->motion, mask, p->x, p->y, 1-p->shrink, p->tint);
++    if (p->pulseTimer && !p->motion.custom)
+         pulseSample(p, now);
+     p->startTint = p->tint;
+     p->startShrink = p->shrink;
+@@ -525,7 +624,7 @@
+     CARD32 *frame;
+     float scale;
+ 
+-    if (!p || p->tint <= 0 || !b->argb || w > 256 || h > 256 || !w || !h)
++    if (!p || (p->tint <= 0 && !p->shrink) || !b->argb || w > 256 || h > 256 || !w || !h)
+         return NULL;
+     frame = calloc(w * h, sizeof(*frame));
+     if (!frame)

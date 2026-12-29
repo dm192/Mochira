@@ -15,6 +15,8 @@ typedef struct {
     double start, from, scale, light;
 } Pulse;
 
+#include "motion.h"
+
 // Times in milliseconds. Match MenuCursorContainer's OutQuint and OutElastic.
 static int advance(Pulse *p, int buttons, double now) {
     // The bitmask tracks both buttons. Only the last release starts recovery.

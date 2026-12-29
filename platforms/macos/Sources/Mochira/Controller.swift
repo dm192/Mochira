@@ -4,6 +4,8 @@ import Darwin
 /// The legacy menu app keeps its own bundle identifier and standalone flow.
 enum DesktopService {
     static let active = Bundle.main.bundleIdentifier == "io.github.dm192.Mochira.Service"
+    static let community = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/mochira/community.plist")
     static var catalog: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/io.github.dm192.Mochira/Cursors.plist")

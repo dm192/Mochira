@@ -18,9 +18,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             else { throw ThemeError.invalid }
             _ = try CursorCatalog.load()
             try FileManager.default.copyItem(at: source, to: catalog)
+        case "community":
+            guard FileManager.default.fileExists(atPath: DesktopService.community.path) else { throw ThemeError.invalid }
+            UserDefaults.standard.set(true, forKey: "communityCatalog")
+            prefs.theme = true
         case "apply":
             guard let size = args["size"] as? Int, Preferences.sizes.contains(size),
                   FileManager.default.fileExists(atPath: catalog.path) else { throw ThemeError.invalid }
+            UserDefaults.standard.set(false, forKey: "communityCatalog")
             updating = true
             prefs.size = size
             updating = false
@@ -63,6 +68,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var suspended: Bool { sleeping || inactive }
     private var timer: Timer?
     private var pulse = Pulse()
+    private var motion = Motion()
+    private var scriptedGesture = false
     private var settings: NSWindow?
     private var updating = false
 
@@ -285,6 +292,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let observe: (NSEvent) -> Void = { [weak self] event in
             guard let self, !self.quitting, !self.suspended else { return }
             let bit: Int32 = event.type == .leftMouseDown ? 1 : 2
+            if timer == nil {
+                let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                    .appendingPathComponent("mochira/profile.bin")
+                scriptedGesture = false
+                if let file = try? FileHandle(forReadingFrom: url) {
+                    defer { try? file.close() }
+                    if let data = try? file.read(upToCount: 3953), data.count == 3952 {
+                        scriptedGesture = data.withUnsafeBytes {
+                            loadMotion(&motion, $0.baseAddress!, data.count) != 0
+                        }
+                    }
+                }
+            }
             tick(pulse.buttons | bit)
             guard timer == nil else { return }
             // React immediately to a down event, then sample both buttons while
@@ -311,9 +331,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func tick(_ buttons: Int32) {
         let now = ProcessInfo.processInfo.systemUptime * 1000 * prefs.speed
         // The second button must not restart the press or flash the cursor.
-        guard advance(&pulse, buttons == 0 ? 0 : 1, now) != 0 else { stopAnimation(); return }
+        let position = NSEvent.mouseLocation
+        let active = scriptedGesture
+            ? scripted(&motion, &pulse, buttons, now, position.x, position.y)
+            : advance(&pulse, buttons == 0 ? 0 : 1, now)
+        guard active != 0 else { stopAnimation(); return }
         switch prefs.animationStatus {
-        case .native, .image, .unmatched: theme?.scale(Int((pulse.scale * 100).rounded()))
+        case .native, .image, .unmatched: theme?.scale(min(105, max(90, Int((pulse.scale * 100).rounded()))))
         case .highlight, .failed: break
         }
         var effect = pulse
@@ -321,7 +345,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // highlight aligned instead of scaling its outline a second time.
         effect.scale = 1
         effect.light *= prefs.intensity
-        overlay.display(&effect, rgb: prefs.rgb)
+        overlay.display(&effect, rgb: scriptedGesture ? Int(motion.rgb) : prefs.rgb)
     }
 
     private func stopAnimation() {

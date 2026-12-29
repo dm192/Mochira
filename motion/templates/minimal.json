@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "name": "Minimal",
+  "states": {
+    "press": {
+      "duration": 120,
+      "tint": 0.5
+    },
+    "release": {
+      "duration": 160
+    }
+  }
+}

@@ -1,0 +1,116 @@
+@import "tailwindcss";
+body {
+  background: #f8f7fc;
+  color: #282338;
+  font-family: system-ui, sans-serif;
+}
+main {
+  width: min(1100px, 94%);
+  margin: auto;
+}
+header,
+nav,
+form,
+footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px 0;
+}
+header {
+  border-bottom: 1px solid #ded9ec;
+}
+b {
+  font-size: 24px;
+  letter-spacing: -1px;
+  margin-right: auto;
+}
+h1 {
+  font-weight: 800;
+  font-size: clamp(32px, 6vw, 58px);
+  letter-spacing: -0.05em;
+  margin-top: 40px;
+}
+button,
+a,
+input,
+select,
+label {
+  cursor: pointer;
+  padding: 9px 15px;
+  background: white;
+  border: 1px solid #e6e1ee;
+  border-radius: 12px;
+  font-weight: 550;
+  font-size: 14px;
+}
+input {
+  cursor: text;
+  min-width: 0;
+  max-width: 100%;
+}
+button:hover,
+a:hover,
+.active,
+label {
+  background: #563bb8;
+  color: white;
+}
+article,
+aside {
+  background: white;
+  padding: 14px;
+  border-radius: 20px;
+  border: 1px solid #eee9f6;
+  overflow-wrap: anywhere;
+}
+article > button:first-child,
+.stage {
+  width: 100%;
+  height: 160px;
+  background: radial-gradient(circle, #ffedf7, #ece9ff);
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+}
+article > button:first-child:hover {
+  outline: 2px solid #775ad8;
+  color: inherit;
+}
+article h2,
+aside h2 {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 12px 0 4px;
+}
+small {
+  color: #695e7d;
+}
+aside {
+  position: fixed;
+  inset: 4% 2% 4% auto;
+  z-index: 3;
+  width: min(96%, 510px);
+  box-shadow: 0 0 0 100vw #21173c55;
+  overflow: auto;
+  padding: 24px;
+}
+pre {
+  white-space: pre-wrap;
+  font: 13px monospace;
+  overflow-wrap: anywhere;
+  padding: 12px 0;
+}
+output {
+  position: fixed;
+  z-index: 4;
+  bottom: 12px;
+  background: #362855;
+  color: white;
+  padding: 12px;
+  border-radius: 12px;
+  max-width: 92%;
+}

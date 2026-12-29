@@ -37,7 +37,7 @@ extension ThemeSession {
         do {
             if let theme {
                 let catalog = DesktopService.active
-                    ? try PropertyListDecoder().decode(CursorCatalog.self, from: Data(contentsOf: DesktopService.catalog))
+                    ? try PropertyListDecoder().decode(CursorCatalog.self, from: Data(contentsOf: UserDefaults.standard.bool(forKey: "communityCatalog") ? DesktopService.community : DesktopService.catalog))
                     : try CursorCatalog.load()
                 try theme.apply(catalog, points: points)
             }

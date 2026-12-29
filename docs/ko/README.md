@@ -127,3 +127,9 @@ SPDX-License-Identifier: LicenseRef-Malsora-1.0
 1.0이 첫 버전입니다.
 
 Malsa (dm192) & contributors · AI assistance — OpenAI ChatGPT (Codex)
+
+## 스토어와 스튜디오 (실험적)
+
+로그인 없이 무료 작품을 검색하거나 .mochira 파일을 오프라인으로 가져올 수 있습니다. 라이브러리에서 여러 버전을 보관하고 커서와 모션을 따로 적용하거나 이전 버전으로 복원할 수 있습니다. 적용하면 데스크톱 설정이 바뀝니다. 스튜디오는 초안을 로컬에 저장하며 키프레임, 이징, 이미지, 입자, 잔상, 물결을 미리 보여 줍니다. 추가 효과는 미리보기 전용입니다. Windows는 오버레이만 변경하며 macOS 확대는 시스템에 따라 다릅니다. Linux는 버전이 일치하는 Feedback2 패치가 필요합니다. 이전 백엔드는 기존 효과를 유지합니다. 제출에는 GitHub 로그인과 배포 권한 확인이 필요하며 매 버전을 다른 검토자가 직접 승인합니다.
+
+[제작 가이드](../../motion/README.md) · [스토어 자체 호스팅](../../community/README.md)

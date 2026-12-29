@@ -72,6 +72,9 @@ dbus-uuidgen --ensure
 dbus-daemon --system --fork --nopidfile
 useradd -m builder
 if [[ "$backend" == mutter ]]; then
+    # Xwayland needs the root-owned shared socket directory normally created
+    # by systemd-tmpfiles. Never bind the host's X11 socket into this test.
+    install -d -o root -g root -m 1777 /tmp/.X11-unix
     # There is no systemd PID 1 in Docker. Give Shell a login session without
     # mounting host sockets. Mutter, Wayland, GTK and the click tests stay real.
     python3 -m dbusmock --system -t logind -l /tmp/logind.log &

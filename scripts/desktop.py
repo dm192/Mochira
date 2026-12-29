@@ -89,6 +89,8 @@ def normalize_permissions(root):
 
 
 def bundle(version):
+    shutil.copytree(ROOT/'motion', SERVICE/'motion', dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns('__pycache__', 'test*.py'))
     name = f'Mochira-{version}-{HOST}-preview'
     out = DIST / 'Mochira'
     if out.exists():
@@ -100,6 +102,7 @@ def bundle(version):
         run('ditto', APP / 'build/macos/Build/Products/Release/Mochira.app', out)
         helpers = out / 'Contents/Helpers'
         helpers.mkdir(exist_ok=True)
+        shutil.copytree(SERVICE/'motion', helpers/'motion')
         run('ditto', SERVICE / 'MochiraService.app', helpers / 'MochiraService.app')
         run('codesign', '--force', '--deep', '--sign', '-', out)
         run('hdiutil', 'create', '-ov', '-volname', 'Mochira', '-srcfolder', out,
@@ -112,6 +115,9 @@ def bundle(version):
         shutil.copy(file, out)
     shutil.copytree('licenses', out / 'licenses')
     shutil.copytree('docs', out / 'docs')
+    (out / "community").mkdir(exist_ok=True)
+    shutil.copy("community/README.md", out / "community")
+    shutil.copy("community/openapi.json", out / "community")
     shutil.copy('assets/upstream/ATTRIBUTION.txt', out)
     if HOST == 'windows':
         shutil.make_archive(str(DIST / name), 'zip', DIST, 'Mochira')
@@ -124,7 +130,7 @@ def bundle(version):
         (root / 'DEBIAN').mkdir()
         (root / 'DEBIAN/control').write_text(
             f'Package: mochira-preview\nVersion: {version}\nArchitecture: amd64\nMaintainer: Mochira contributors\n'
-            'Depends: libgtk-3-0t64, libstdc++6, python3-gi, gir1.2-glib-2.0\nDescription: Mochira desktop preview\n')
+            'Depends: libgtk-3-0t64, libstdc++6, python3-gi, python3-gi-cairo, gir1.2-rsvg-2.0, python3-jsonschema, python3-pil, libsecret-1-0, libjsoncpp25 | libjsoncpp26, gir1.2-glib-2.0\nDescription: Mochira desktop preview\n')
         shutil.copytree(out, root / 'opt/mochira', symlinks=True)
         launch = root / 'usr/share/applications'
         launch.mkdir(parents=True)
@@ -133,6 +139,7 @@ def bundle(version):
             'Exec=/opt/mochira/mochira\nIcon=/opt/mochira/brand.png\nCategories=Settings;\n')
         (root / 'usr/bin').mkdir()
         (root / 'usr/bin/mochiractl').symlink_to('/opt/mochira/mochiractl')
+        (root / 'usr/bin/mochira-pack').symlink_to('/opt/mochira/motion/mochira-pack')
         normalize_permissions(root)
         run('dpkg-deb', '-Zgzip', '--root-owner-group', '--build', root, DIST / (name + '.deb'))
 
@@ -153,7 +160,9 @@ def main(component, version):
             run(sys.executable, 'platforms/macos/build.py', '--service', '--version', version)
     if component != 'service':
         assets(version)
-        run('flutter', 'build', HOST, '--release', '--build-name=' + version, cwd=APP)
+        store = os.environ.get('MOCHIRA_STORE', 'http://localhost:8080')
+        run('flutter', 'build', HOST, '--release', '--build-name=' + version,
+            '--dart-define=MOCHIRA_STORE=' + store, cwd=APP)
     if component == 'desktop':
         bundle(version)
 

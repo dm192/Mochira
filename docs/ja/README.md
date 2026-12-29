@@ -127,3 +127,9 @@ SPDX-License-Identifier: LicenseRef-Malsora-1.0
 1.0 が初版です。
 
 Malsa (dm192) & contributors · AI assistance — OpenAI ChatGPT (Codex)
+
+## ストアとスタジオ（実験的）
+
+ログインせず無料作品の検索や .mochira のオフライン読み込みができます。ライブラリは複数の版を保持し、カーソルと動作を個別に適用、復元できます。適用するとデスクトップ設定が変わります。スタジオは下書きをローカルに保存し、キーフレーム、イージング、画像、粒子、軌跡、波紋をプレビューします。追加効果はプレビュー限定です。Windows はオーバーレイのみ、macOS の拡大縮小はシステム依存、Linux は完全一致する Feedback2 対応パッチが必要です。旧版では従来の効果が続きます。投稿には GitHub ログインと配布許可の確認が必要です。すべての版を別の担当者が審査します。
+
+[制作ガイド](../../motion/README.md) · [セルフホスト](../../community/README.md)

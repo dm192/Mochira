@@ -4,15 +4,20 @@ import json
 import sys
 from gi.repository import Gio, GLib
 
-from backend import NAME, PATH, API, status
+from backend import NAME, PATH, API, status, MOTION
 cmd = sys.argv[1] if len(sys.argv) == 2 else ''
-methods = {'status': 'GetStatus', 'capabilities': 'GetCapabilities',
+methods = {'profile': 'GetProfile', 'set-profile': 'SetProfile', 'reset-profile': 'ResetProfile',
+           'status': 'GetStatus', 'capabilities': 'GetCapabilities',
            'enable': 'SetEnabled', 'disable': 'SetEnabled', 'stop': 'Quit'}
 if cmd not in methods:
-    sys.exit('Usage: mochiractl status|capabilities|enable|disable|stop')
+    sys.exit('Usage: mochiractl status|capabilities|enable|disable|stop|profile|set-profile|reset-profile')
 try:
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
     args = GLib.Variant('(b)', (cmd == 'enable',)) if cmd in ('enable', 'disable') else None
+    if cmd in ('profile', 'set-profile', 'reset-profile'):
+        API = MOTION
+        if cmd == 'set-profile':
+            args = GLib.Variant('(ay)', (sys.stdin.buffer.read(3953),))
     result = bus.call_sync(NAME, PATH, API, methods[cmd], args,
                            None, Gio.DBusCallFlags.NO_AUTO_START, 4000, None).unpack()
     print(json.dumps(result[0] if result else True))

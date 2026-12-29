@@ -96,11 +96,31 @@ def run():
     other = Gtk.Window()
     item = Gtk.Button(label='second window')
     item.connect('clicked', lambda *_: events.append(('second', 1)))
+    # Avoid stacking two fullscreen windows on XWayland. Shell may
+    # otherwise keep the original on top despite the new presentation.
+    # Keep the first window mapped elsewhere so closing the second
+    # exercises the usual focus restoration path.
+    unmap_first = os.environ['GDK_BACKEND'] == 'x11' and Gtk.get_minor_version() == 14
+    if unmap_first:
+        window.set_visible(False)
     other.set_child(item)
     other.fullscreen()
     other.present()
     wait(650)
+    mouse.NotifyPointerMotionRelative(4., 0.)
+    for _ in range(60):
+        if other.is_active() and item.get_state_flags() & Gtk.StateFlags.PRELIGHT:
+            break
+        wait(50)
+    assert other.is_active() and item.get_state_flags() & Gtk.StateFlags.PRELIGHT, (
+        other.is_active(), item.get_state_flags(), item.get_width(), item.get_height())
     click()
+    # Delivery through Xwayland and the GTK main loop is asynchronous.
+    # Wait for the original click, without sending a retry.
+    for _ in range(40):
+        if ('second', 1) in events:
+            break
+        wait(50)
     assert events.count(('second', 1)) == 1
     menu = Gtk.MenuButton(label='Menu')
     menu.set_halign(Gtk.Align.CENTER)
@@ -128,8 +148,20 @@ def run():
     wait(300)
     assert not popup.get_visible()
     other.destroy()
-    wait(500)
+    if unmap_first:
+        window.present()
+    wait(650)
+    mouse.NotifyPointerMotionRelative(-4., 0.)
+    for _ in range(60):
+        if window.is_active() and button.get_state_flags() & Gtk.StateFlags.PRELIGHT:
+            break
+        wait(50)
+    assert window.is_active() and button.get_state_flags() & Gtk.StateFlags.PRELIGHT
     click()
+    for _ in range(40):
+        if events.count(('click', 1)) >= 62:
+            break
+        wait(50)
     assert events.count(('click', 1)) == 62
     return events.copy()
 

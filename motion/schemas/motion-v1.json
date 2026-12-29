@@ -1,0 +1,450 @@
+{
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "buttons": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "left",
+          "right"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 2,
+      "uniqueItems": true
+    },
+    "states": {
+      "type": "object",
+      "properties": {
+        "press": {
+          "$ref": "#/$defs/state"
+        },
+        "hold": {
+          "$ref": "#/$defs/state"
+        },
+        "drag": {
+          "$ref": "#/$defs/state"
+        },
+        "release": {
+          "$ref": "#/$defs/state"
+        },
+        "idle": {
+          "$ref": "#/$defs/state"
+        },
+        "cancel": {
+          "$ref": "#/$defs/state"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "branches": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "type": "object",
+          "properties": {
+            "press": {
+              "$ref": "#/$defs/state"
+            },
+            "hold": {
+              "$ref": "#/$defs/state"
+            },
+            "drag": {
+              "$ref": "#/$defs/state"
+            },
+            "release": {
+              "$ref": "#/$defs/state"
+            },
+            "idle": {
+              "$ref": "#/$defs/state"
+            },
+            "cancel": {
+              "$ref": "#/$defs/state"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "right": {
+          "type": "object",
+          "properties": {
+            "press": {
+              "$ref": "#/$defs/state"
+            },
+            "hold": {
+              "$ref": "#/$defs/state"
+            },
+            "drag": {
+              "$ref": "#/$defs/state"
+            },
+            "release": {
+              "$ref": "#/$defs/state"
+            },
+            "idle": {
+              "$ref": "#/$defs/state"
+            },
+            "cancel": {
+              "$ref": "#/$defs/state"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "both": {
+          "type": "object",
+          "properties": {
+            "press": {
+              "$ref": "#/$defs/state"
+            },
+            "hold": {
+              "$ref": "#/$defs/state"
+            },
+            "drag": {
+              "$ref": "#/$defs/state"
+            },
+            "release": {
+              "$ref": "#/$defs/state"
+            },
+            "idle": {
+              "$ref": "#/$defs/state"
+            },
+            "cancel": {
+              "$ref": "#/$defs/state"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "effects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "ripple",
+              "particles",
+              "trail",
+              "sprite"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 256
+          },
+          "length": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 128
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 512
+          },
+          "direction": {
+            "type": "number",
+            "minimum": -360,
+            "maximum": 360
+          },
+          "life": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "spacing": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "decay": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 256
+          },
+          "width": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 32
+          },
+          "textures": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "minItems": 1,
+            "maxItems": 128
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 8
+    }
+  },
+  "required": [
+    "version",
+    "states"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "key": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": -360,
+              "maximum": 360
+            },
+            {
+              "const": "current"
+            },
+            {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          ]
+        },
+        "easing": {
+          "oneOf": [
+            {
+              "enum": [
+                "linear",
+                "outSine",
+                "outQuad",
+                "outCubic",
+                "outQuint",
+                "outBack",
+                "outElastic",
+                "outBounce"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "minItems": 4,
+              "maxItems": 4
+            }
+          ]
+        }
+      },
+      "required": [
+        "time",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "state": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.5
+        },
+        "tint": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "rotation": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        "x": {
+          "type": "number",
+          "minimum": -256,
+          "maximum": 256
+        },
+        "y": {
+          "type": "number",
+          "minimum": -256,
+          "maximum": 256
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 256
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 32
+        },
+        "frame": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 127
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "inherit": {
+          "enum": [
+            "hold"
+          ]
+        },
+        "loop": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "tracks": {
+          "type": "object",
+          "properties": {
+            "scale": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/key"
+              },
+              "minItems": 1,
+              "maxItems": 128
+            },
+            "tint": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/key"
+              },
+              "minItems": 1,
+              "maxItems": 128
+            },
+            "opacity": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/key"
+              },
+              "minItems": 1,
+              "maxItems": 128
+            },
+            "rotation": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/key"
+              },
+              "minItems": 1,
+              "maxItems": 128
+            },
+            "x": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/key"
+              },
+              "minItems": 1,
+              "maxItems": 128
+            },
+            "y": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/key"
+              },
+              "minItems": 1,
+              "maxItems": 128
+            },
+            "radius": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/key"
+              },
+              "minItems": 1,
+              "maxItems": 128
+            },
+            "width": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/key"
+              },
+              "minItems": 1,
+              "maxItems": 128
+            },
+            "frame": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/key"
+              },
+              "minItems": 1,
+              "maxItems": 128
+            },
+            "color": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/key"
+              },
+              "minItems": 1,
+              "maxItems": 128
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

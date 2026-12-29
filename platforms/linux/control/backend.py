@@ -120,3 +120,53 @@ def change(bus, enabled):
     except Exception:
         persist(old)
         raise
+
+MOTION = NAME + '.Feedback2'
+MOTION_XML = f"""<node><interface name="{MOTION}">
+<method name="GetProfile"><arg type="ay" direction="out"/></method>
+<method name="SetProfile"><arg type="ay" direction="in"/></method>
+<method name="ResetProfile"/>
+</interface></node>"""
+profile = flag.parent / 'profile.bin'
+
+
+def get_profile():
+    return profile.read_bytes() if profile.is_file() else b''
+
+
+def set_profile(bus, data):
+    import tempfile
+    if data and (len(data) != 3952 or not data.startswith(b'MOT1')):
+        raise ValueError('Expected MOT1 profile')
+    if live(bus) is None or not compatible():
+        raise ValueError('Patch unavailable')
+    old = get_profile()
+
+    def persist(value):
+        if value:
+            with tempfile.NamedTemporaryFile(dir=profile.parent, delete=False) as f:
+                f.write(value)
+            os.replace(f.name, profile)
+        else:
+            profile.unlink(missing_ok=True)
+
+    profile.parent.mkdir(parents=True, exist_ok=True)
+    persist(data)
+    try:
+        if backend == 'xorg':
+            sp.run([XHELPER, '--profile'], check=True, timeout=1)
+            return
+        name = 'org.kde.KWin' if backend == 'kwin' else 'org.gnome.Shell'
+        pid, = bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus',
+                             'org.freedesktop.DBus', 'GetConnectionUnixProcessID',
+                             GLib.Variant('(s)', (name,)), GLib.VariantType('(u)'),
+                             Gio.DBusCallFlags.NONE, 500, None).unpack()
+        receipt = RUNTIME / f'mochira-{backend}-{pid}.motion'
+        for _ in range(30):
+            if receipt.is_file() and receipt.read_bytes() == data:
+                return
+            time.sleep(.025)
+        raise ValueError('Feedback2 unavailable')
+    except Exception:
+        persist(old)
+        raise

@@ -1,0 +1,6 @@
+**
+!motion/**
+!community/server/**
+**/__pycache__/**
+**/*.sqlite3
+community/server/media/**

@@ -1,0 +1,3 @@
+Pillow>=10
+jsonschema>=4.19
+resvg-py>=0.2; sys_platform != "linux"

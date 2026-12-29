@@ -5,6 +5,32 @@
 #include <stdlib.h>
 #include <string.h>
 
+// The server reads a bounded window property, never a user file.
+static int publish(Display *display, Window owner)
+{
+    Atom key = XInternAtom(display, "_MOCHIRA_XORG_MOTION_V2", True);
+    const char *config = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
+    char path[4096];
+    unsigned char data[3953];
+    if (!key || !home || snprintf(path, sizeof(path), "%s%s/mochira/profile.bin",
+            config && *config ? config : home, config && *config ? "" : "/.config") >= (int)sizeof(path))
+        return 1;
+    if (!owner)
+        return 0;
+    FILE *file = fopen(path, "rb");
+    if (file) {
+        size_t n = fread(data, 1, sizeof(data), file);
+        fclose(file);
+        if (n != 3952 || memcmp(data, "MOT1", 4))
+            return 1;
+        XChangeProperty(display, owner, key, key, 8, PropModeReplace, data, n);
+    } else {
+        XDeleteProperty(display, owner, key);
+    }
+    XSync(display, False);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *type = getenv("XDG_SESSION_TYPE");
@@ -17,6 +43,8 @@ int main(int argc, char **argv)
         return 1;
     Atom selection = XInternAtom(display, "_MOCHIRA_XORG_FEEDBACK", False);
     Window current = XGetSelectionOwner(display, selection);
+    if (argc == 2 && !strcmp(argv[1], "--profile"))
+        return publish(display, current);
     if (argc == 2 && !strcmp(argv[1], "--probe")) {
         if (XInternAtom(display, "_MOCHIRA_XORG_CONTROL_V1", True) == None)
             return 1;
@@ -44,6 +72,7 @@ int main(int argc, char **argv)
     // Closing the connection also clears ownership if the helper crashes.
     Window owner = XCreateSimpleWindow(display, DefaultRootWindow(display),
                                        0, 0, 1, 1, 0, 0, 0);
+    publish(display, owner);
     XSetSelectionOwner(display, selection, owner, CurrentTime);
     if (XGetSelectionOwner(display, selection) != owner)
         return 1;

@@ -97,6 +97,12 @@ def exercise(home):
 
         def respond():
             while not done.wait(.01):
+                profile = flag.parent / 'profile.bin'
+                receipt = marker.with_suffix('.motion')
+                try:
+                    receipt.write_bytes(profile.read_bytes() if profile.exists() else b'')
+                except FileNotFoundError:
+                    continue
                 expected = '0' if flag.exists() else '1'
                 if marker.read_text() != expected:
                     tmp = marker.with_suffix('.tmp')
@@ -104,6 +110,11 @@ def exercise(home):
                     tmp.replace(marker)
 
         threading.Thread(target=respond, daemon=True).start()
+        data = b'MOT1' + bytes(3948)
+        sp.run([ctl, 'set-profile'], input=data, capture_output=True, check=True, timeout=8)
+        assert bytes(request(ctl, 'profile')) == data
+        request(ctl, 'reset-profile')
+        assert not request(ctl, 'profile')
         request(ctl, 'disable')
         assert not request(ctl, 'status')['enabled']
         (service / 'targets.json').write_text('{}')

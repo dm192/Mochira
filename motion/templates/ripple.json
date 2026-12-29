@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "name": "Ripple",
+  "color": "#FF66AA",
+  "buttons": [
+    "left",
+    "right"
+  ],
+  "states": {
+    "press": {
+      "duration": 800,
+      "tracks": {
+        "scale": [
+          {
+            "time": 0,
+            "value": 1
+          },
+          {
+            "time": 800,
+            "value": 0.9,
+            "easing": "outQuint"
+          }
+        ],
+        "tint": [
+          {
+            "time": 0,
+            "value": 0
+          },
+          {
+            "time": 800,
+            "value": 1,
+            "easing": "outQuint"
+          }
+        ]
+      }
+    },
+    "hold": {
+      "scale": 0.9,
+      "tint": 1
+    },
+    "drag": {
+      "inherit": "hold"
+    },
+    "release": {
+      "duration": 500,
+      "tracks": {
+        "scale": [
+          {
+            "time": 0,
+            "value": "current"
+          },
+          {
+            "time": 500,
+            "value": 1,
+            "easing": "outElastic"
+          }
+        ],
+        "tint": [
+          {
+            "time": 0,
+            "value": "current"
+          },
+          {
+            "time": 500,
+            "value": 0,
+            "easing": "outQuint"
+          }
+        ]
+      }
+    }
+  },
+  "effects": [
+    {
+      "type": "ripple"
+    }
+  ]
+}

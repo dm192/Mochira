@@ -6,6 +6,10 @@
 
 Mochira brings an outlined pointer and 48 companion states to Linux and Windows. The waiting cursors animate at about 60 frames per second. Click feedback is optional and separate from the theme.
 
+## [Community store](community/README.md) and [Motion Studio](motion/README.md)
+
+The experimental 0.2 desktop build imports versioned .mochira cursor packs, animations and bundles. Mix components from your library or edit a timeline in Studio. The self-hosted store supports GitHub login, submissions and independent review. Advanced visual effects are preview only. See the guides for runtime dependencies and platform limits.
+
 ## [Mochira desktop preview](apps/mochira/README.md)
 
 The Flutter app previews, installs and restores the bundled theme. Click feedback runs independently in a Windows or macOS user service, or through a matching Linux patch. Build on the target system with Flutter 3.32.8 and `python3 scripts/build.py desktop`. Preview packages are separate from release downloads.

@@ -1,0 +1,164 @@
+--- a/src/scene/cursoritem.h
++++ b/src/scene/cursoritem.h
+@@ -10,6 +10,94 @@
+ #include <QFileSystemWatcher>
+ #include <QElapsedTimer>
+ #include <QTimer>
++
++
++/* MOT1: three button masks, four tracks, 65 samples per track.
++ * Read only fixed offsets. Invalid or absent profiles retain classic feedback. */
++typedef struct {
++    unsigned char table[3952];
++    unsigned mask, drag_at;
++    float x, y, scale, tint, start_scale, start_tint;
++    int custom, dragging;
++} MochiraMotion;
++
++static inline void
++motion_begin(MochiraMotion *m, unsigned mask, float x, float y, float scale, float tint)
++{
++    if (mask)
++        m->mask = mask;
++    m->dragging = 0;
++    m->x = x;
++    m->y = y;
++    m->start_scale = scale;
++    m->start_tint = tint;
++}
++
++static inline int
++motion_step(MochiraMotion *m, int held, unsigned elapsed, float x, float y)
++{
++    const unsigned char *track, *sample;
++    unsigned duration, index;
++    float blend;
++    if (!m->mask || m->mask > 3)
++        return 0;
++    track = m->table + 4 + (m->mask - 1) * 1316;
++    if (!track[3]) {
++        m->scale = 1;
++        m->tint = 0;
++        return 0;
++    }
++    if (!held)
++        track += 987;
++    else {
++        if (!m->dragging && ((x-m->x)*(x-m->x) + (y-m->y)*(y-m->y) > 4)) {
++            m->dragging = 1;
++            m->drag_at = elapsed;
++        }
++        duration = track[0] + 256u * track[1];
++        if (m->dragging) {
++            elapsed -= m->drag_at;
++            track += 658;
++        } else if (elapsed >= duration) {
++            elapsed -= duration;
++            track += 329;
++        }
++    }
++    duration = track[0] + 256u * track[1];
++    index = (!duration || (track[2] && elapsed >= duration * track[2]))
++        ? 64 : 64 * (elapsed % duration) / duration;
++    if (!held && (index == 64 || !track[2])) {
++        m->scale = 1;
++        m->tint = 0;
++        return 0;
++    }
++    sample = track + 4 + 5 * index;
++    blend = held ? 0 : 1 - index / 64.f;
++    m->scale = sample[0] / 100.f + blend * (m->start_scale - track[4] / 100.f);
++    m->tint = sample[1] / 255.f + blend * (m->start_tint - track[5] / 255.f);
++    if (m->scale < .5f) m->scale = .5f;
++    if (m->scale > 1.5f) m->scale = 1.5f;
++    if (m->tint < 0) m->tint = 0;
++    if (m->tint > 1) m->tint = 1;
++    return 1;
++}
++
++#include <fcntl.h>
++#include <unistd.h>
++#include <sys/stat.h>
++#include <string.h>
++
++static inline void
++motion_load(MochiraMotion *m, const char *path)
++{
++    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
++    struct stat st;
++    m->custom = fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode) &&
++        st.st_size == 3952 && read(fd, m->table, 3952) == 3952 &&
++        !memcmp(m->table, "MOT1", 4);
++    if (fd >= 0)
++        close(fd);
++}
+ 
+ namespace KWin
+ {
+@@ -32,6 +120,7 @@
+     bool m_enabled = true;
+     QTimer m_frame;
+     QElapsedTimer m_clock;
++    MochiraMotion m_motion{};
+     unsigned m_buttons = 0;
+     qreal m_scale = 1;
+     qreal m_tint = 0;
+--- a/src/scene/cursoritem.cpp
++++ b/src/scene/cursoritem.cpp
+@@ -36,6 +36,7 @@
+         // Watch the directory so atomic replacement and deletion both work.
+         const QString directory = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/mochira-kwin");
+         const auto reload = [this, directory]() {
++            motion_load(&m_motion, QFile::encodeName(directory + QStringLiteral("/profile.bin")).constData());
+             m_enabled = !QFile::exists(directory + QStringLiteral("/feedback.off"));
+             if (!m_enabled && (m_buttons || m_frame.isActive())) {
+                 m_frame.stop();
+@@ -46,6 +47,12 @@
+             }
+-            const auto path = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)
++            const QString path = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)
+                 + QStringLiteral("/mochira-kwin-") + QString::number(QCoreApplication::applicationPid());
++            QSaveFile receipt(path + QStringLiteral(".motion"));
++            if (receipt.open(QIODevice::WriteOnly)) {
++                if (m_motion.custom)
++                    receipt.write(reinterpret_cast<const char *>(m_motion.table), 3952);
++                receipt.commit();
++            }
+             QSaveFile ack(path);
+             if (ack.open(QIODevice::WriteOnly) && ack.write(m_enabled ? "1" : "0", 1) == 1) {
+                 ack.commit();
+@@ -64,7 +71,9 @@
+             const unsigned bit = button == BTN_LEFT ? 1 : 2;
+             const bool held = m_buttons != 0;
+             m_buttons = state == InputRedirection::PointerButtonPressed ? m_buttons | bit : m_buttons & ~bit;
+-            if (held != (m_buttons != 0)) {
++            if (m_motion.custom || held != (m_buttons != 0)) {
++                const auto pos = Cursors::self()->currentCursor()->pos();
++                motion_begin(&m_motion, m_buttons, pos.x(), pos.y(), m_scale, m_tint);
+                 m_fromScale = m_scale;
+                 m_fromTint = m_tint;
+                 m_clock.start();
+@@ -81,7 +90,13 @@
+     const qreal spring = t == 1 ? 0 : std::exp2(-10 * t) * std::cos(20.944 * t);
+     m_scale = m_buttons ? 0.90 + (m_fromScale - 0.90) * fade : 1 + (m_fromScale - 1) * spring;
+     m_tint = (m_buttons ? 1 - fade : 0) + m_fromTint * fade;
+-    if (t == 1) {
++    if (m_motion.custom) {
++        const auto pos = Cursors::self()->currentCursor()->pos();
++        if (!motion_step(&m_motion, m_buttons != 0, m_clock.elapsed(), pos.x(), pos.y()))
++            m_frame.stop();
++        m_scale = m_motion.scale;
++        m_tint = m_motion.tint;
++    } else if (t == 1) {
+         m_frame.stop();
+     }
+     refresh();
+@@ -98,7 +113,7 @@
+ {
+     const CursorSource *source = Cursors::self()->currentCursor()->source();
+     // Paint from the original frame each time. Never modify a client buffer.
+-    if (source && m_tint > 0) {
++    if (source && (m_tint > 0 || m_scale != 1)) {
+         QImage image = source->image();
+         if (!image.isNull()) {
+             image = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);

@@ -127,3 +127,9 @@ SPDX-License-Identifier: LicenseRef-Malsora-1.0
 1.0 為首版。
 
 Malsa (dm192) & contributors · AI assistance — OpenAI ChatGPT (Codex)
+
+## 社群商店與工作室（實驗性）
+
+無須登入即可搜尋免費作品或離線匯入 .mochira 檔案。作品庫保留多個版本，可分開套用游標和動畫、切回舊版或分別重設。套用會修改桌面設定。工作室在本機儲存草稿，可預覽關鍵影格、緩動、貼圖、粒子、拖尾和波紋。附加特效僅供預覽。Windows 僅改變疊加層，macOS 縮放受系統支援限制，Linux 需要版本完全相符且支援 Feedback2 的修補程式。舊後端保留原有效果。投稿需使用 GitHub 登入並確認散布授權，每個版本均須其他審核員人工核准。
+
+[創作者指南](../../motion/README.md) · [自行架設商店](../../community/README.md)

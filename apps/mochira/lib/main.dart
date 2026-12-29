@@ -1,3 +1,4 @@
+import 'community.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -76,6 +77,9 @@ class _MochiraState extends ConsumerState<Mochira> {
     'service',
     'settings',
     'about',
+    'store',
+    'library',
+    'studio',
   ];
   static const icons = [
     Icons.space_dashboard_outlined,
@@ -84,6 +88,9 @@ class _MochiraState extends ConsumerState<Mochira> {
     Icons.memory_rounded,
     Icons.tune_rounded,
     Icons.info_outline_rounded,
+    Icons.storefront_outlined,
+    Icons.inventory_2_outlined,
+    Icons.draw_outlined,
   ];
 
   @override
@@ -494,6 +501,16 @@ class _MochiraState extends ConsumerState<Mochira> {
   }
 
   List<Widget> body(BuildContext ctx) {
+    if (page >= 6) {
+      return [
+        CommunityPage(
+          page,
+          t,
+          (widget.catalog["roles"] as Values).keys.toList(),
+          key: ValueKey(page),
+        ),
+      ];
+    }
     final colors = Theme.of(ctx).colorScheme;
     final roles = widget.catalog['roles'] as Values;
     final sizes = (state['sizes'] as List? ?? []).cast<int>();

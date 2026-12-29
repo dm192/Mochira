@@ -127,3 +127,9 @@ Identify parties and authority, versions, functions, channels, fees, term, affec
 1.0 is the initial release.
 
 Malsa (dm192) & contributors · AI assistance — OpenAI ChatGPT (Codex)
+
+## Community and Studio · experimental
+
+Search the free store or import a local .mochira file without signing in. Library keeps multiple versions. Apply cursors and motion separately, select an earlier version to revert or reset each part. Applying affects desktop settings. Studio saves drafts locally and previews keyframes, easing, sprites, particles, trails and ripples. Extra effects are preview only. Windows animates the overlay, macOS scaling depends on system support and Linux requires an exact patch with Feedback2. Older backends retain classic feedback. GitHub login and distribution permission are required to submit. Each version needs independent human approval.
+
+[Creator guide](../../motion/README.md) · [Self-host the store](../../community/README.md)

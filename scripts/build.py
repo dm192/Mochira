@@ -62,7 +62,7 @@ def main():
         return
     os.environ['MOCHIRA_VERSION'] = args.version or '0.0.0-dev'
     if args.component in ('app','service','desktop'):
-        sp.check_call([sys.executable, 'scripts/desktop.py', args.component, args.version or '0.1.0'])
+        sp.check_call([sys.executable, 'scripts/desktop.py', args.component, args.version or '0.2.0'])
     elif args.component == 'theme':
         sp.check_call([sys.executable,'theme/source/build.py'])
         with open('dist/gallery.png','wb') as out:

@@ -43,6 +43,7 @@ if [[ $MODE == native ]]; then
     done
     dist/native/session --check
     dist/native/session --probe
+    python3 tests/profile.py xorg 0
 fi
 python3 -u tests/kwin_widgets.py
 if [[ $MODE == native ]]; then

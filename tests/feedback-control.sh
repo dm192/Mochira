@@ -22,3 +22,5 @@ touch "$flag"
 wait_for_state 0
 unlink "$flag"
 wait_for_state 1
+
+python3 tests/profile.py "$1" "$2"

@@ -86,9 +86,35 @@ static void tick(HWND hwnd) {
     QueryPerformanceFrequency(&frequency);
     double now = ticks.QuadPart * 1000. / frequency.QuadPart;
     CURSORINFO info = {.cbSize = sizeof(info)};
-    if (!advance(&pulse, buttons, now) || !GetCursorInfo(&info) ||
+    if (!GetCursorInfo(&info) ||
         !(info.flags & CURSOR_SHOWING) || (info.flags & CURSOR_SUPPRESSED) || !info.hCursor)
         goto hide;
+
+#ifdef MOCHIRA_SERVICE
+    static Motion script;
+    static int custom;
+    // Snapshot a validated profile for one gesture, including its release.
+    if (buttons && !pulse.buttons) {
+        WCHAR path[MAX_PATH];
+        DWORD n = GetEnvironmentVariableW(L"APPDATA", path, MAX_PATH);
+        custom = 0;
+        if (n && n < MAX_PATH - 24) {
+            wcscat(path, L"\\mochira\\profile.bin");
+            FILE *file = _wfopen(path, L"rb");
+            if (file) {
+                unsigned char data[3953];
+                custom = loadMotion(&script, data, fread(data, 1, sizeof(data), file));
+                fclose(file);
+            }
+        }
+    }
+    if (custom) {
+        settled = FALSE;
+        if (!scripted(&script, &pulse, buttons, now, info.ptScreenPos.x, info.ptScreenPos.y))
+            goto hide;
+    } else
+#endif
+    if (!advance(&pulse, buttons, now)) goto hide;
 
     // Refresh even when stationary: a handle can be reused or change at a DPI boundary.
     BOOL changed = info.hCursor != cached || now - refreshed >= 200.;
@@ -109,6 +135,15 @@ static void tick(HWND hwnd) {
     POINT origin = {0, 0};
     BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     render(&shape, &pulse, pixels);
+#ifdef MOCHIRA_SERVICE
+    if (custom) {
+        for (int i = 0; i < SIDE * SIDE; ++i) {
+            uint32_t a = pixels[i] >> 24;
+            pixels[i] = (a << 24) | ((a * (script.rgb >> 16) / 255) << 16)
+                | ((a * ((script.rgb >> 8) & 255) / 255) << 8) | (a * (script.rgb & 255) / 255);
+        }
+    }
+#endif
     if (!UpdateLayeredWindow(hwnd, NULL, &dst, &size, canvas, &origin, 0, &blend, ULW_ALPHA))
         goto hide;
     if (!IsWindowVisible(hwnd)) ShowWindow(hwnd, SW_SHOWNOACTIVATE);

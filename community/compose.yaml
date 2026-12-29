@@ -1,0 +1,74 @@
+x-server: &server
+  build:
+    context: ..
+    dockerfile: community/Dockerfile
+  volumes: [media:/srv/community/server/media]
+  environment:
+    SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY}
+    MOCHIRA_ENV: ${MOCHIRA_ENV:-development}
+    MOCK_LOGIN: ${MOCK_LOGIN:-0}
+    ORIGIN: ${ORIGIN:-http://localhost:8080}
+    HOSTS: ${HOSTS:-localhost,127.0.0.1}
+    GITHUB_ID: ${GITHUB_ID:-}
+    GITHUB_SECRET: ${GITHUB_SECRET:-}
+    POSTGRES_HOST: db
+    POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    REDIS_URL: redis://queue:6379
+    S3_ENDPOINT: ${S3_ENDPOINT:-}
+    AWS_ACCESS_KEY_ID: ${OBJECT_USER:-mochira}
+    AWS_SECRET_ACCESS_KEY: ${OBJECT_PASSWORD:-}
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mochira
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD","pg_isready","-U","mochira"]
+      interval: 3s
+      retries: 20
+  objects:
+    profiles: [minio]
+    image: quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z
+    environment:
+      MINIO_ROOT_USER: mochira
+      MINIO_ROOT_PASSWORD: ${OBJECT_PASSWORD}
+    command: server /data
+    volumes: [objects:/data]
+  queue:
+    image: redis:7-alpine
+    volumes: [queue:/data]
+  init:
+    <<: *server
+    depends_on:
+      db: {condition: service_healthy}
+    command:
+      - sh
+      - -ec
+      - |
+        python manage.py migrate
+        if [ -n "$$S3_ENDPOINT" ]; then python manage.py shell -c "from store.tasks import bucket; s=bucket(); s.create_bucket(Bucket='mochira') if not any(b['Name']=='mochira' for b in s.list_buckets()['Buckets']) else None"; fi
+    restart: on-failure
+  api:
+    <<: *server
+    depends_on:
+      init: {condition: service_completed_successfully}
+      queue: {condition: service_started}
+  worker:
+    <<: *server
+    depends_on: [api]
+    command: celery -A app:worker worker --concurrency=2
+  web:
+    build: web
+  proxy:
+    image: caddy:2-alpine
+    environment: {NO_PROXY: "api,web", no_proxy: "api,web"}
+    ports: ["127.0.0.1:8080:80"]
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro]
+    depends_on: [web,api]
+volumes:
+  media:
+  db:
+  objects:
+  queue:
