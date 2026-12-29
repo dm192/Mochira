@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build the native Xcursor theme and a visual catalog. Requires Pillow and Inkscape or librsvg."""
 import base64, ctypes, ctypes.util, io, json, math, os, pathlib, shutil, struct, subprocess, tempfile
+from functools import partial
 from PIL import Image, ImageDraw, ImageFont
 P = pathlib.Path(__file__).resolve().parent
 ROOT = P.parents[1]
@@ -21,23 +22,48 @@ def delays(unit=1, count=FRAME_COUNT):
     return [unit * (b-a) for a,b in zip(boundaries,boundaries[1:])]
 
 DELAYS = delays()
-# Twin strokes maintain recognizability on either background.
-def fill(d, colour=INK, opacity=.5):
-    return (f'<path d="{d}" fill="{colour}" fill-opacity="{opacity}" stroke="#000000" stroke-opacity=".24" stroke-width="2.7" stroke-linejoin="round"/>'
-       f'<path d="{d}" fill="none" stroke="{WHITE}" stroke-width="1.55" stroke-linejoin="round"/>')
+# Keep the shadow behind the complete path, including crossings.
 def line(d, colour=WHITE, width=1.55):
-    return (f'<path d="{d}" fill="none" stroke="#000000" stroke-opacity=".39" stroke-width="{width + 1.55}" stroke-linecap="round" stroke-linejoin="round"/>'
-       f'<path d="{d}" fill="none" stroke="{colour}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round"/>')
-def circ(x,y,r):
-    return line(f'M{x+r} {y}a{r} {r} 0 1 0 {-2*r} 0a{r} {r} 0 1 0 {2*r} 0')
+    return (f'<path d="{d}" fill="none" stroke="{INK}" stroke-opacity=".39" '
+            f'stroke-width="{width+1.55}" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="{d}" fill="none" stroke="{colour}" stroke-width="{width}" '
+            'stroke-linecap="round" stroke-linejoin="round"/>')
+
+
+def fill(d, colour=INK, opacity=.5):
+    return (f'<path d="{d}" fill="{colour}" fill-opacity="{opacity}" stroke="{INK}" '
+            'stroke-opacity=".24" stroke-width="2.7" stroke-linejoin="round"/>'
+            f'<path d="{d}" fill="none" stroke="{WHITE}" stroke-width="1.55" '
+            'stroke-linecap="round" stroke-linejoin="round"/>')
+
+
+def ring(x, y, r):
+    return f'M{x+r} {y}a{r} {r} 0 1 0 {-2*r} 0a{r} {r} 0 1 0 {2*r} 0Z'
+
+
+def circ(x, y, r):
+    return line(ring(x, y, r))
+
+
 def rot(s, a, x=12, y=12):
     return f'<g transform="rotate({a} {x} {y})">{s}</g>'
-def tr(s, x, y, k=1):
-    return f'<g transform="translate({x} {y}) scale({k})">{s}</g>'
-def dot(x,y,r=.75,c=PINK):
+
+
+def dot(x, y, r=.75, c=PINK):
     return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{c}"/>'
-def badge(d):
-    return f'<circle cx="17.6" cy="17.6" r="4.65" fill="{INK}" fill-opacity=".73" stroke="#261a2d" stroke-opacity=".52" stroke-width="2.1"/>' + circ(17.6,17.6,4.65) + line(d, PINK, 1.08)
+
+
+def badge(mark):
+    # Local origin at the centre. The dark disc provides contrast on its
+    # own, so marks need no black stroke that could overlap the white rim.
+    return ('<g transform="translate(17.25 17.25)">'
+            '<circle r="4.4" fill="#140e1b" fill-opacity=".88" stroke="#000" '
+            'stroke-opacity=".39" stroke-width="2.9"/>'
+            f'<circle r="4.4" fill="none" stroke="{WHITE}" stroke-width="1.4"/>'
+            f'<path d="{mark}" fill="none" stroke="{PINK}" stroke-width="1.18" '
+            'stroke-linecap="round" stroke-linejoin="round"/></g>')
+
+
 def svgimg(im,x,y,w,h):
     tmp=io.BytesIO(); im.save(tmp,format='PNG')
     return f'<image x="{x}" y="{y}" width="{w}" height="{h}" href="data:image/png;base64,{base64.b64encode(tmp.getvalue()).decode()}"/>'
@@ -60,52 +86,245 @@ D='03  Drag & feedback'
 T='04  Precision'
 S='05  Scroll'
 add(B,'default','Default',arrow,POINTER)
-hand = fill('M7.3 13.1V5.2c0-1.1.8-1.9 1.8-1.9 1 0 1.8.8 1.8 1.9v5.6c.3-.7.9-1.1 1.6-1.1s1.3.4 1.5 1c.3-.5.8-.8 1.5-.8.8 0 1.4.5 1.7 1.2.3-.3.7-.5 1.2-.5.9 0 1.6.7 1.6 1.7v2c0 2.3-.7 4.5-2.3 5.8-.9.8-2.1 1.2-3.6 1.2-2.2 0-4.1-.9-5.8-2.4l-4-3.9c-.8-.8-.8-1.8-.2-2.5.6-.7 1.6-.8 2.3-.1z')
-add(B,'pointer','Link',hand,(9.1,3.3))
-beam = line('M7.4 4.6H9c1.5 0 3 .9 3 2.6v9.6c0 1.7-1.5 2.6-3 2.6H7.4m9.2-14.8H15c-1.5 0-3 .9-3 2.6m4.6 12.2H15c-1.5 0-3-.9-3-2.6')
-add(B,'text','Text',beam)
-add(B,'vertical-text','Vertical text',rot(beam,90))
-add(B,'help','Help',short_arrow+badge('M16.05 16.6c0-1.15 2.95-1.15 2.95.1 0 .8-1.45.9-1.45 1.8m.05 1.42h.05'),SHORT)
-add(B,'context-menu','Context menu',short_arrow+badge('M15.8 15.6h3.6m-3.6 2h3.6m-3.6 2h3.6'),SHORT)
-def loader(x,y,r,a):
-    return (f'<circle cx="{x}" cy="{y}" r="{r}" fill="none" stroke="#9386a8" stroke-opacity=".70" stroke-width="1.15"/>'
-            +rot(line(f'M{x} {y-r}a{r} {r} 0 1 1 {-r} {r}',WHITE,1.45)+dot(x,y-r,.96),a,x,y))
-add(B,'progress','Working',[short_arrow+loader(17.8,17.9,3.65,a) for a in ANGLES],SHORT)
-add(B,'wait','Wait',[loader(12,12,7.2,a) for a in ANGLES])
-double=fill('M3 12l5.4-4.9v3.55h2.25v2.7H8.4v3.55z M21 12l-5.4 4.9v-3.55h-2.25v-2.7h2.25V7.1z')
+# A centreline that doubles back at a knuckle leaves a cusp on the
+# outside of the stroke. Draw the two boundaries independently: shallow
+# saddles on the outside, deeper, rounded finger divisions on the inside.
+def outline(outer, holes, colour='none', opacity=.5):
+    d = outer + holes
+    return (f'<path d="{outer}" fill="{colour}" fill-opacity="{opacity}"/>'
+            f'<path d="{d}" fill="none" '
+            'stroke="#000" stroke-opacity=".34" stroke-width="1.3" '
+            'stroke-linejoin="round"/>'
+            f'<path d="{d}" fill="{WHITE}" fill-rule="evenodd"/>')
+
+
+# The fingertip covers the existing click point (9.1, 3.3). Bring the
+# thumb and curled knuckles up towards it to shorten the exposed index.
+hand = outline(
+    'M6.68 9.2V5.48C6.68 2.26 11.52 2.26 11.52 5.48V6.87'
+    'C11.52 7.38 11.77 7.4 12.23 7.33'
+    'C13.64 7.12 13.81 8.38 14.77 8.1'
+    'C16.46 7.61 16.89 9.37 17.9 9.03'
+    'C19.64 8.44 21.1 9.84 21.1 11.6V14'
+    'C21.1 19 18.5 22 14.1 22Q10.5 22 7.95 19.1L3.2 13.7'
+    'C1.46 11.72 3.74 8.57 6.04 9.77Q6.68 10.1 6.68 9.2Z',
+    'M8.2 11.85V5.48C8.2 4.26 10 4.26 10 5.48V9.43'
+    'C10 10.65 11.44 10.65 11.56 9.67C11.71 8.47 13.4 8.54 13.4 9.79V10.25'
+    'C13.4 11.5 14.87 11.5 14.97 10.46C15.09 9.24 16.6 9.42 16.6 10.65V11.36'
+    'C16.6 12.56 18 12.56 18.12 11.5C18.25 10.37 19.55 10.49 19.55 11.6V14'
+    'C19.55 18 17.65 20.45 14.1 20.45Q11.2 20.45 9.11 18.08L4.36 12.68'
+    'C3.55 11.76 4.81 10.51 5.75 11.46L6.66 12.38Q8.2 13.94 8.2 11.85Z', INK)
+add(B, 'pointer', 'Link', hand, (9.1, 3.3))
+
+# The two shoulders merge in a shallow rounded valley instead of a
+# sharp notch where three strokes meet.
+beam = outline(
+    'M7.4 3.825H9C11 3.825 11.15 4.8 12 4.8S13 3.825 15 3.825H16.6'
+    'a.775 .775 0 0 1 0 1.55H15Q12.775 5.375 12.775 7.6V16.4'
+    'Q12.775 18.625 15 18.625H16.6a.775 .775 0 0 1 0 1.55H15'
+    'C13 20.175 12.85 19.2 12 19.2S11 20.175 9 20.175H7.4'
+    'a.775 .775 0 0 1 0-1.55H9Q11.225 18.625 11.225 16.4V7.6'
+    'Q11.225 5.375 9 5.375H7.4a.775 .775 0 0 1 0-1.55Z', '')
+add(B, 'text', 'Text', beam)
+add(B, 'vertical-text', 'Vertical text', rot(beam, 90))
+add(B, 'help', 'Help', short_arrow + badge(
+    'M-1.4-1.4C-1.2-2.8 1.4-2.8 1.4-1.3C1.4-.3 0-.35 0 .55M0 2.3h.01'), SHORT)
+add(B, 'context-menu', 'Context menu', short_arrow + badge(
+    'M-1.85-1.85H1.85M-1.85 0H1.85M-1.85 1.85H1.85'), SHORT)
+
+
+def loader(x, y, r, angle):
+    # The unbroken track stays fixed. The leading dot and arc share a pivot.
+    track = (f'<circle cx="{x}" cy="{y}" r="{r}" fill="none" stroke="#9386a8" '
+             'stroke-opacity=".70" stroke-width="1.15"/>')
+    arc = line(f'M{x} {y-r}a{r} {r} 0 1 1 {-r} {r}', WHITE, 1.45)
+    return track + rot(arc + dot(x, y-r, 1.05), angle, x, y)
+
+
+add(B, 'progress', 'Working', [short_arrow + loader(17.5, 17.5, 3.75, a) for a in ANGLES], SHORT)
+add(B, 'wait', 'Wait', [loader(12, 12, 7.2, a) for a in ANGLES])
+# Mirror about (12, 12) using one master for each arrow family.
+half = fill('M2.9 12L8.2 7.25V9.28Q8.2 10.5 9.42 10.5H10.5V13.5H9.42Q8.2 13.5 8.2 14.72V16.75Z')
+double = half + rot(half, 180)
 for key,label,a in [('ew-resize','Horizontal',0),('ns-resize','Vertical',90),('nwse-resize','Diagonal NW–SE',45),('nesw-resize','Diagonal NE–SW',-45)]:
     add(R,key,label,rot(double,a))
-single=fill('M20.3 12l-6.6 5.35v-3.4H5.35v-3.9h8.35v-3.4z')
+single=fill('M20.3 12L13.8 17.4V15.3Q13.8 14 12.5 14H5.55Q4.9 14 4.9 13.35V10.65Q4.9 10 5.55 10H12.5Q13.8 10 13.8 8.7V6.6Z')
 for key,label,a in [('e-resize','East',0),('se-resize','South-east',45),('s-resize','South',90),('sw-resize','South-west',135),('w-resize','West',180),('nw-resize','North-west',225),('n-resize','North',270),('ne-resize','North-east',315)]:
     add(R,key,label,rot(single,a))
-add(R,'col-resize','Column',rot(double,0)+line('M12 3.8v2.7m0 11v2.7',PINK,1.1))
-add(R,'row-resize','Row',rot(double,90)+line('M3.8 12h2.7m11 0h2.7',PINK,1.1))
-add(D,'grab','Open hand',fill('M7.8 13.1 5.8 11c-.7-.7-1.7-.6-2.3 0-.5.6-.5 1.6.1 2.3l3.7 5c1.4 2 3 3 5.5 3 4 0 6.6-3 6.6-6.6V9.4c0-.9-.6-1.6-1.4-1.6-.7 0-1.2.4-1.5.9V6.3c0-1-.7-1.7-1.6-1.7-.8 0-1.4.4-1.6 1V4.3c0-1-.7-1.7-1.6-1.7s-1.6.7-1.6 1.7v1.8c-.3-.5-.8-.8-1.4-.8-.9 0-1.6.7-1.6 1.6z'))
-add(D,'grabbing','Closed hand',fill('M4.5 12.9c-.5-.8-.2-1.8.6-2.2s1.8-.2 2.3.6l.9 1.2V8.9c0-1 .7-1.8 1.7-1.8.6 0 1.3.4 1.5 1 .3-.7.9-1.1 1.7-1.1.7 0 1.3.4 1.6 1 .3-.4.8-.6 1.3-.6.9 0 1.5.5 1.7 1.3.2-.2.6-.3.9-.3.9 0 1.6.7 1.6 1.7v4.2c0 4-2.5 6.6-6.3 6.6-2.6 0-4.4-1.1-6-3.2z','#512c49',.82)+line('M9.3 12.3h6.5',PINK,1.12))
-four=fill('M12 2.4l3.3 3.8h-2.1v3.15h-2.4V6.2H8.7z')
-move=''.join(rot(four,a) for a in (0,90,180,270))+dot(12,12,.74,WHITE)
-add(D,'move','Move',move)
-add(D,'copy','Copy',short_arrow+badge('M15.5 17.6h4.2m-2.1-2.1v4.2'),SHORT)
-add(D,'alias','Shortcut',short_arrow+badge('M15.5 19.3v-1.5c0-.8.6-1.3 1.4-1.3h2.5m-1.2-1.15 1.2 1.15-1.2 1.15'),SHORT)
-add(D,'dnd-move','Drop: move',short_arrow+badge('M15.5 17.6h4.2m-2.1-2.1v4.2m-2.1-2.1.8-.8m-.8.8.8.8m3.4-.8-.8-.8m.8.8-.8.8'),SHORT)
-deny= circ(12,12,7.5)+line('M7.5 7.5l9 9',PINK,1.7)
-add(D,'not-allowed','Not allowed',deny)
-add(D,'no-drop','Drop: blocked',short_arrow+badge('M15.8 15.8l3.6 3.6'),SHORT)
-cross=line('M12 3.6v5.55m0 5.7v5.55M3.6 12h5.55m5.7 0h5.55')
-add(T,'crosshair','Crosshair',cross)
-add(T,'cell','Cell select',line('M12 4v16M4 12h16',WHITE,1.55)+circ(12,12,3))
-for k,l,mark in [('zoom-in','Zoom in','M6.6 9.2h5.2m-2.6-2.6v5.2'),('zoom-out','Zoom out','M6.6 9.2h5.2')]:
-    add(T,k,l,circ(9.2,9.2,5.55)+line('M13.2 13.2l6.3 6.3',WHITE,2.1)+line(mark,PINK,1.2),(9.2,9.2))
-add(T,'color-picker','Eyedropper',fill('M3.3 20.4l1.4-4.65 8.7-8.7 2.4 2.4-8.6 8.75z M12.4 6.05l3.1-3.1a2.55 2.55 0 0 1 3.6 3.6L16 9.65z')+dot(3.3,20.4,.65),(3.3,20.4))
-add(T,'pencil','Pencil',fill('m3.4 20.6 1.1-4.1 11-11 3 3-11 11z m12.3-15.3 1.65-1.65a1.25 1.25 0 0 1 1.75 0l1.25 1.25a1.25 1.25 0 0 1 0 1.75L18.7 8.3z')+dot(3.4,20.6,.65),(3.4,20.6))
-add(T,'X_cursor','Unavailable',fill('M5.2 3.9 12 10.6l6.8-6.7 1.3 1.3-6.7 6.8 6.7 6.8-1.3 1.3-6.8-6.7-6.8 6.7-1.3-1.3 6.7-6.8-6.7-6.8z'))
+column = double + line('M12 3.8V6.5M12 17.5V20.2', PINK, 1.1)
+add(R, 'col-resize', 'Column', column)
+add(R, 'row-resize', 'Row', rot(column, 90))
+
+# A relaxed palm. Separate the nearly parallel fingers by staggered
+# heights and shallow valleys, without fanning out the fingertips.
+open_hand = outline(
+    'M6.13 10.55L5.74 6.67C5.5 4.37 8.82 4.03 9.05 6.34L9.25 8.3'
+    'C9.3 8.83 10.09 8.79 10.09 8.22V5.08'
+    'C10.09 2.76 13.49 2.76 13.49 5.08V8.1'
+    'C13.49 8.68 14.27 8.7 14.31 8.13L14.46 6.2'
+    'C14.64 3.92 17.92 4.17 17.75 6.45L17.51 9.58'
+    'C17.46 10.21 18.21 10.29 18.31 9.66L18.5 8.48'
+    'C18.85 6.33 21.97 6.83 21.62 8.98L20.59 15.24'
+    'C19.86 19.68 17.1 22 12.65 22Q8.83 22 6.59 19.1L2.7 14.07'
+    'C1.12 12.03 3.56 9.25 5.54 10.94Q6.24 11.54 6.13 10.55Z',
+    'M7.77 13.06L7.04 6.54C6.98 5.98 7.7 5.9 7.76 6.47L8.01 8.86'
+    'C8.21 10.8 11.39 10.6 11.39 8.68V5.08'
+    'C11.39 4.47 12.19 4.47 12.19 5.08V8.67'
+    'C12.19 10.58 15.44 10.7 15.59 8.75L15.74 6.3'
+    'C15.78 5.75 16.51 5.8 16.47 6.35L16.18 10.03'
+    'C16.03 11.97 19.25 12.27 19.56 10.27L19.76 8.69'
+    'C19.85 8.16 20.45 8.26 20.36 8.78L19.26 15.02'
+    'C18.62 18.67 16.45 20.57 12.65 20.57Q9.47 20.57 7.68 18.23L3.78 13.22'
+    'C3.1 12.35 4.22 11.37 5.06 12.24L6.33 13.55C7.17 14.42 7.9 14.21 7.77 13.06Z', INK)
+add(D, 'grab', 'Open hand', open_hand)
+
+# Retain a shorter, closed silhouette while separating all four knuckles.
+fist = outline(
+    'M6.45 10.05V8.55C6.45 6.36 8.74 5.75 9.78 7.18'
+    'Q10.21 7.77 10.55 7.12C11.18 5.91 12.86 5.78 13.58 7.18'
+    'Q13.98 7.96 14.47 7.36C15.36 6.27 16.76 6.77 17.29 8.12'
+    'Q17.55 8.78 18.15 8.47C19.47 7.79 20.8 8.93 20.8 10.4'
+    'V14.25C20.8 19.05 17.7 22 12.75 22Q8.8 22 6.6 19.1L2.75 14'
+    'C1.15 11.88 3.53 9.05 5.85 10.49Q6.45 10.86 6.45 10.05Z',
+    'M8 12.7V8.55C8 7.57 9.25 7.65 9.38 8.91C9.52 10.27 10.97 10.27 11.14 8.9'
+    'C11.33 7.36 12.86 7.39 13 8.94C13.11 10.19 14.54 10.23 14.77 9.2'
+    'C15.03 8.03 16.05 8.11 16.19 9.53C16.36 11.25 17.6 11.48 17.94 10.54'
+    'C18.32 9.49 19.25 9.52 19.25 10.4V14.25'
+    'C19.25 18.1 16.8 20.45 12.75 20.45Q9.6 20.45 7.83 18.15L4 13.05'
+    'C3.32 12.15 4.39 11.11 5.22 11.98L6.6 13.42Q8 14.88 8 12.7Z', '#512c49', .82)
+add(D, 'grabbing', 'Closed hand', fist + line('M10.65 12.8H15.9', PINK, 1.18))
+four = fill('M12 2.4L15.4 6.25H14.5Q13.35 6.25 13.35 7.4V9.2H10.65V7.4Q10.65 6.25 9.5 6.25H8.6Z')
+# A white centre alone disappears over light backgrounds.
+centre = '<circle cx="12" cy="12" r="1.45" fill="#000" fill-opacity=".42"/>' + dot(12, 12, .8, WHITE)
+move = ''.join(rot(four, a) for a in (0, 90, 180, 270)) + centre
+add(D, 'move', 'Move', move)
+add(D, 'copy', 'Copy', short_arrow + badge('M-2.2 0H2.2M0-2.2V2.2'), SHORT)
+add(D, 'alias', 'Shortcut', short_arrow + badge(
+    'M-1.95 1.8V.7Q-1.95-.75-.5-.75H2M.6-2.15L2-.75.6 .65'), SHORT)
+add(D, 'dnd-move', 'Drop: move', short_arrow + badge(
+    'M-2.7 0H2.7M-1.4-1.35L-2.7 0-1.4 1.35M1.4-1.35L2.7 0 1.4 1.35'), SHORT)
+
+
+def prohibition(name, outer, inner, half_bar, background='none'):
+    # The two cutouts define the bar and rim in a single silhouette.
+    # A tangent return at each of the four corners avoids exposed end
+    # caps. Work horizontally so the lower opening is an exact mirror.
+    y = half_bar + .8
+    x = math.sqrt(inner**2 - y**2)
+    control = x + .8*y/x
+    flat = control - .95
+    openings = ''
+    for sign in (-1, 1):
+        h = sign*half_bar
+        tip = sign*y
+        sweep = int(sign < 0)
+        openings += (f'M{-x} {tip}A{inner} {inner} 0 0 {sweep} {x} {tip}'
+                     f'Q{control} {h} {flat} {h}H{-flat}Q{-control} {h} {-x} {tip}Z')
+    # Blend the accent into the white shoulders *inside* the solid bar.
+    # There is no second outline or translucent seam across the circle.
+    accent = (f'<linearGradient id="{name}">'
+              f'<stop stop-color="{WHITE}"/><stop offset=".18" stop-color="{PINK}"/>'
+              f'<stop offset=".82" stop-color="{PINK}"/><stop offset="1" stop-color="{WHITE}"/>'
+              '</linearGradient>'
+              f'<rect x="{-flat}" y="{-half_bar}" width="{2*flat}" height="{2*half_bar}" '
+              f'fill="url(#{name})"/>')
+    return outline(ring(0, 0, outer), openings, background, .88) + accent
+
+
+deny = prohibition('ban', 8.275, 6.725, .85)
+blocked = prohibition('blocked', 5.1, 3.7, .63, '#140e1b')
+add(D, 'not-allowed', 'Not allowed', f'<g transform="translate(12 12) rotate(45)">{deny}</g>')
+add(D, 'no-drop', 'Drop: blocked', short_arrow +
+    f'<g transform="translate(17.25 17.25) rotate(45)">{blocked}</g>', SHORT)
+
+cross = line('M12 3.6V9M12 15V20.4M3.6 12H9M15 12H20.4')
+add(T, 'crosshair', 'Crosshair', cross)
+# One quadrant of the reticle. The concave blends join the circle
+# tangentially, and the four openings have softly rounded inside corners.
+def quadrant(index, x, y):
+    for _ in range(index):
+        x, y = -y, x
+    return f' {12+x:.3f} {12+y:.3f}'
+
+
+cell_outer = 'M12.775 4'
+cell_holes = ''
+for i in range(4):
+    q = partial(quadrant, i)
+
+    cell_outer += ('L' + q(.775, -4.9) + 'Q' + q(.775, -4.34) + q(1.31, -4.12) +
+                   'A4.325 4.325 0 0 1' + q(4.12, -1.31) +
+                   'Q' + q(4.34, -.775) + q(4.9, -.775) +
+                   'L' + q(8, -.775) + 'A.775 .775 0 0 1' + q(8, .775))
+    cell_holes += ('M' + q(.775, -1.18) + 'L' + q(.775, -2.25) +
+                   'Q' + q(.775, -2.69) + q(1.2, -2.5) +
+                   'A2.775 2.775 0 0 1' + q(2.5, -1.2) +
+                   'Q' + q(2.69, -.775) + q(2.25, -.775) +
+                   'L' + q(1.18, -.775) + 'Q' + q(.775, -.775) + q(.775, -1.18) + 'Z')
+add(T, 'cell', 'Cell select', outline(cell_outer + 'Z', cell_holes))
+
+# Construct the magnifier horizontally, with a flared neck tangent to the
+# rim on both sides. The handle never intrudes on the circular opening.
+lens = rot(outline(
+    'M15.2 7.2A6.325 6.325 0 1 0 15.2 11.2'
+    'Q15.52 10.25 16.55 10.25H23.77a1.05 1.05 0 0 0 0-2.1H16.55'
+    'Q15.52 8.15 15.2 7.2Z', ring(9.2, 9.2, 4.775)), 45, 9.2, 9.2)
+for k, label, mark in [('zoom-in', 'Zoom in', 'M6.6 9.2H11.8M9.2 6.6V11.8'),
+                       ('zoom-out', 'Zoom out', 'M6.6 9.2H11.8')]:
+    add(T, k, label, lens + line(mark, PINK, 1.2), (9.2, 9.2))
+
+# Design along the nib axis, then rotate around the original hotspot.
+# Round the transition from the taper into the barrel on both contours.
+def nib(x, y, outer, holes):
+    body = outline(outer, holes, INK)
+    return f'<g transform="translate({x} {y}) rotate(45)">{body}</g>' + dot(x, y, .7)
+
+
+dropper = nib(3.3, 20.4,
+    'M-.7 .35Q0 1.4 .7 .35L2.25-2.32Q2.6-2.92 2.6-3.8V-14.15'
+    'C2.6-15.55 4-15.25 4-16.8V-20.3a4 4 0 0 0-8 0V-16.8'
+    'C-4-15.25-2.6-15.55-2.6-14.15V-3.8Q-2.6-2.92-2.25-2.32Z',
+    'M-.32-1.97Q0-1.42 .32-1.97L.82-2.84Q1.05-3.24 1.05-3.8V-14.45'
+    'Q1.05-15.1 .4-15.1H-.4Q-1.05-15.1-1.05-14.45V-3.8Q-1.05-3.24-.82-2.84Z'
+    'M-1.65-16.65H1.65Q2.45-16.65 2.45-17.45V-20.3a2.45 2.45 0 0 0-4.9 0V-17.45'
+    'Q-2.45-16.65-1.65-16.65Z')
+add(T, 'color-picker', 'Eyedropper', dropper, (3.3, 20.4))
+pen = nib(3.4, 20.6,
+    'M-.7 .35Q0 1.4 .7 .35L2.5-2.76Q2.9-3.45 2.9-4.3V-20.65'
+    'Q2.9-22.75 .8-22.75H-.8Q-2.9-22.75-2.9-20.65V-4.3Q-2.9-3.45-2.5-2.76Z',
+    'M-.32-1.97Q0-1.42 .32-1.97L1.1-3.32Q1.35-3.76 1.35-4.3V-17.1'
+    'Q1.35-17.65 .8-17.65H-.8Q-1.35-17.65-1.35-17.1V-4.3Q-1.35-3.76-1.1-3.32Z'
+    'M-.8-19.2H.8Q1.35-19.2 1.35-19.75V-20.55Q1.35-21.2 .7-21.2H-.7'
+    'Q-1.35-21.2-1.35-20.55V-19.75Q-1.35-19.2-.8-19.2Z')
+add(T, 'pencil', 'Pencil', pen, (3.4, 20.6))
+
+
+def cross_boundary(w, length, root, cap):
+    # Build both sides of the X independently. A single stroked polygon
+    # would pinch the thin channel closed at the four inside corners.
+    edge = length - cap
+    arm = w - cap
+    path = 'M' + quadrant(0, w, -edge)
+    for i in range(4):
+        q = partial(quadrant, i)
+
+        path += ('L' + q(w, -root) + 'Q' + q(w, -w) + q(root, -w) +
+                 'L' + q(edge, -w) + 'Q' + q(length, -w) + q(length, -arm) +
+                 'L' + q(length, arm) + 'Q' + q(length, w) + q(edge, w))
+    return path + 'Z'
+
+
+unavailable = outline(cross_boundary(1.97, 10.1, 3.1, .95),
+                      cross_boundary(.42, 8.55, .95, .32), INK)
+add(T, 'X_cursor', 'Unavailable', rot(unavailable, 45))
 add(T,'none','Hidden','')
-scroll_edge=fill('M12 2.5l2.85 3.7h-5.7z')
-add(S,'all-scroll','Free scroll',circ(12,12,4)+''.join(rot(scroll_edge,a) for a in (0,90,180,270)))
-add(S,'ew-scroll','Horizontal scroll',circ(12,12,4)+rot(scroll_edge,90)+rot(scroll_edge,270))
-add(S,'ns-scroll','Vertical scroll',circ(12,12,4)+scroll_edge+rot(scroll_edge,180))
+scroll_edge = fill('M12 2.3L15 6H9Z')
+scroll_hub = circ(12, 12, 3.8)
+add(S,'all-scroll','Free scroll',scroll_hub + ''.join(rot(scroll_edge,a) for a in (0,90,180,270)))
+add(S,'ew-scroll','Horizontal scroll',scroll_hub + rot(scroll_edge,90)+rot(scroll_edge,270))
+add(S,'ns-scroll','Vertical scroll',scroll_hub + scroll_edge+rot(scroll_edge,180))
 for key,label,a in [('n-scroll','Scroll N',0),('ne-scroll','Scroll NE',45),('e-scroll','Scroll E',90),('se-scroll','Scroll SE',135),('s-scroll','Scroll S',180),('sw-scroll','Scroll SW',225),('w-scroll','Scroll W',270),('nw-scroll','Scroll NW',315)]:
-    add(S,key,label,circ(12,12,3.65)+rot(scroll_edge,a))
+    add(S,key,label,scroll_hub + rot(scroll_edge,a))
 aliases = {
 'default':'arrow left_ptr top_left_arrow center_ptr right_ptr draft_large draft_small',
 'pointer':'hand2 link pointing_hand pointing-hand',
