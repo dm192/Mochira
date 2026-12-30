@@ -8,3 +8,10 @@
 - Keep Linux backends in platforms/linux/compositors. Store patches, targets and build recipes only. Never vendor a complete compositor in Git.
 - Keep all five documentation and Windows locale files in sync. Run python3 scripts/check.py.
 - The original art, upstream sprite, software, docs and Mutter patch have separate terms. See LICENSE.
+
+## Mandatory pre-push testing
+
+- Before **every push** (including branches, pull requests and release tags), test the exact revision to be pushed. Always run `python3 scripts/check.py` and `git diff --check`; run the relevant component tests, builds and regressions for all affected platforms. Repeat the applicable checks after changing the code. Documentation-only changes require the repository checks, not unrelated platform runtime tests.
+- For macOS code, run `swift test --package-path platforms/macos` on a compatible macOS test environment and perform the relevant isolated runtime verification described in the macOS guide. Cross-compilation alone is not a runtime test. Apply the same principle to Windows/Linux cursor behavior, desktop Flutter tests, and community server/browser tests using their documented commands.
+- Do not push if a required test fails, was skipped, or cannot run. Report the actual commands, outcomes and any blocker; only an explicit maintainer exception may permit an unverified push, and the unverified scope must be recorded. Never use `[skip ci]`, bypass a hook, or claim a passed test to evade this rule.
+- Release automation is a build and distribution pipeline, not a substitute for pre-push testing. Keep compilation, packaging, artifact integrity, signature and release metadata checks; avoid adding runtime/unit test jobs to release workflows. Keep standalone test workflows separate. Do not treat a successful cross-platform package build as proof of native runtime compatibility.
