@@ -5,6 +5,9 @@ on:
 permissions:
   contents: read
 
+env:
+  MOCHIRA_BUILD_ONLY: "0"
+
 jobs:
   targets:
     runs-on: ubuntu-latest
@@ -39,6 +42,6 @@ jobs:
           mkdir "$RUNNER_TEMP/out"
           export SNAPSHOT=$(jq -er .snapshot platforms/linux/compositors/*/targets/"$TARGET.json")
           [[ "$SNAPSHOT" =~ ^[0-9]{8}T[0-9]{6}Z$ ]]
-          docker run --rm --workdir /work -e TARGET -e VERSION -e SNAPSHOT \
+          docker run --rm --workdir /work -e TARGET -e VERSION -e SNAPSHOT -e MOCHIRA_BUILD_ONLY \
             -v "$PWD:/checkout:ro" -v "$RUNNER_TEMP/out:/output" \
             "ubuntu:$UBUNTU" bash /checkout/scripts/ubuntu-ci.sh

@@ -1,4 +1,4 @@
-"""Compare widget delivery with stock Mutter, KWin or Xorg before packaging."""
+"""Package the backend and, except for release builds, compare widget delivery."""
 from pathlib import Path
 import hashlib
 import json
@@ -40,20 +40,21 @@ links = sp.check_output(['ldd','-r',lib], text=True, env=env, stderr=sp.STDOUT)
 if 'undefined symbol' in links or 'not found' in links:
     sys.exit(links)
 sp.check_call([sys.executable,'theme/source/build.py'], env=env)
-if kind == 'xorg':
-    qt = {'24.04': '5', '26.04': '6'}[t['release']]
-    sp.check_call(['bash', 'tests/xorg.sh'], env=dict(env, ABI=qt))
-elif kind == 'kwin':
-    for scale, client in [('1', 'wayland'), ('1.25', 'wayland'), ('1', 'x11')]:
-        sp.check_call(['bash', 'tests/kwin.sh', lib],
-                      env=dict(env, ABI=str(abi), TEST_SCALE=scale, XCLIENT=client))
-else:
-    # Each patched session writes the event trace used by the very next
-    # stock run. Keep each pair together so both use the same client backend.
-    for client in ('wayland', 'x11'):
-        session = dict(env, ABI=str(abi), XCLIENT=client)
-        sp.check_call(['bash','tests/wayland.sh',lib.parent], env=session)
-        sp.check_call(['bash','tests/wayland.sh'],env=dict(session, BASELINE='1'))
+if os.getenv('MOCHIRA_BUILD_ONLY') != '1':
+    if kind == 'xorg':
+        qt = {'24.04': '5', '26.04': '6'}[t['release']]
+        sp.check_call(['bash', 'tests/xorg.sh'], env=dict(env, ABI=qt))
+    elif kind == 'kwin':
+        for scale, client in [('1', 'wayland'), ('1.25', 'wayland'), ('1', 'x11')]:
+            sp.check_call(['bash', 'tests/kwin.sh', lib],
+                          env=dict(env, ABI=str(abi), TEST_SCALE=scale, XCLIENT=client))
+    else:
+        # Each patched session writes the event trace used by the very next
+        # stock run. Keep each pair together so both use the same client backend.
+        for client in ('wayland', 'x11'):
+            session = dict(env, ABI=str(abi), XCLIENT=client)
+            sp.check_call(['bash','tests/wayland.sh',lib.parent], env=session)
+            sp.check_call(['bash','tests/wayland.sh'],env=dict(session, BASELINE='1'))
 with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp)
     base.chmod(0o755)
@@ -111,6 +112,8 @@ Description: Mochira native cursor feedback for {t['name']}{' (experimental)' if
         variables = dict(ABI=abi, MUTTER=t['requires'][package], SHELL_VERSION=t['requires']['gnome-shell'],
                          SOURCE=t['source'], SNAPSHOT=t['snapshot'], UNIT=t['unit'], STOCK_HASH=t['stock_sha256'], DEB=deb.name)
     (tools/'target.env').write_text(''.join(f'{k}={shlex.quote(str(v))}\n' for k,v in variables.items()))
+    # Historical filename retained for installer compatibility; this is an
+    # artifact digest, not evidence of a runtime test of the release build.
     (tools/'tested.sha256').write_text(f'{hashlib.sha256(deb.read_bytes()).hexdigest()}  {deb.name}\n')
     (tools/'native').mkdir()
     shutil.copyfile(lib, tools/'native'/lib.name)

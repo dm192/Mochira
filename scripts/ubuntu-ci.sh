@@ -52,7 +52,9 @@ if [[ "$backend" == xorg ]]; then
     esac
     apt-get install -y --allow-downgrades --no-install-recommends "xserver-xorg-core=$library" \
         meson libunwind-dev libx11-dev xserver-xorg-video-dummy xvfb xauth xdotool openbox "$qt"
-    install -m644 tests/xorg-dummy.conf /etc/X11/mochira-dummy.conf
+    if [[ "${MOCHIRA_BUILD_ONLY:-0}" != 1 ]]; then
+        install -m644 tests/xorg-dummy.conf /etc/X11/mochira-dummy.conf
+    fi
 elif [[ "$backend" == kwin ]]; then
     case "$abi" in
         5) packages=("kwin-common=$library" python3-pyqt5 qtwayland5) ;;
@@ -67,23 +69,25 @@ else
         gnome-session-bin evolution-data-server python3-dbusmock nautilus gnome-calculator
     test -f /usr/share/applications/org.gnome.Nautilus.desktop
 fi
-install -d /run/dbus
-dbus-uuidgen --ensure
-dbus-daemon --system --fork --nopidfile
 useradd -m builder
-if [[ "$backend" == mutter ]]; then
-    # Xwayland needs the root-owned shared socket directory normally created
-    # by systemd-tmpfiles. Never bind the host's X11 socket into this test.
-    install -d -o root -g root -m 1777 /tmp/.X11-unix
-    # There is no systemd PID 1 in Docker. Give Shell a login session without
-    # mounting host sockets. Mutter, Wayland, GTK and the click tests stay real.
-    python3 -m dbusmock --system -t logind -l /tmp/logind.log &
-    gdbus wait --system --timeout 10 org.freedesktop.login1
-    gdbus call --system -d org.freedesktop.login1 -o /org/freedesktop/login1 \
-        -m org.freedesktop.DBus.Mock.AddSession c1 seat0 "$(id -u builder)" builder true
+if [[ "${MOCHIRA_BUILD_ONLY:-0}" != 1 ]]; then
+    install -d /run/dbus
+    dbus-uuidgen --ensure
+    dbus-daemon --system --fork --nopidfile
+    if [[ "$backend" == mutter ]]; then
+        # Xwayland needs the root-owned shared socket directory normally created
+        # by systemd-tmpfiles. Never bind the host's X11 socket into this test.
+        install -d -o root -g root -m 1777 /tmp/.X11-unix
+        # There is no systemd PID 1 in Docker. Give Shell a login session without
+        # mounting host sockets. Mutter, Wayland, GTK and the click tests stay real.
+        python3 -m dbusmock --system -t logind -l /tmp/logind.log &
+        gdbus wait --system --timeout 10 org.freedesktop.login1
+        gdbus call --system -d org.freedesktop.login1 -o /org/freedesktop/login1 \
+            -m org.freedesktop.DBus.Mock.AddSession c1 seat0 "$(id -u builder)" builder true
+    fi
 fi
 chown -R builder /work
-runuser -u builder -- python3 scripts/build.py linux --target "$TARGET" --version "$VERSION"
+runuser -u builder -- env MOCHIRA_BUILD_ONLY="${MOCHIRA_BUILD_ONLY:-0}" python3 scripts/build.py linux --target "$TARGET" --version "$VERSION"
 runuser -u builder -- python3 scripts/check_packages.py "$VERSION" "$TARGET"
-if [[ "$backend" == xorg ]]; then bash tests/xorg-package.sh; fi
+if [[ "$backend" == xorg && "${MOCHIRA_BUILD_ONLY:-0}" != 1 ]]; then bash tests/xorg-package.sh; fi
 cp dist/releases/* /output/

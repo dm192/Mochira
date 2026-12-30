@@ -65,8 +65,9 @@ def main():
         sp.check_call([sys.executable, 'scripts/desktop.py', args.component, args.version or '0.2.0'])
     elif args.component == 'theme':
         sp.check_call([sys.executable,'theme/source/build.py'])
-        with open('dist/gallery.png','wb') as out:
-            sp.check_call([sys.executable,'tests/gallery.py'],stdout=out)
+        if os.getenv('MOCHIRA_BUILD_ONLY') != '1':
+            with open('dist/gallery.png','wb') as out:
+                sp.check_call([sys.executable,'tests/gallery.py'],stdout=out)
         sp.check_call([sys.executable,'scripts/bundle.py','theme'])
     elif args.component == 'windows':
         sp.check_call(['cmd','/c','platforms\\windows\\build.cmd'] if os.name == 'nt'

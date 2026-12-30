@@ -114,4 +114,5 @@ for include_experimental in (False, True):
         key for key, path in targets().items()
         if include_experimental or not json.loads(path.read_text()).get('experimental')
     }
+subprocess.check_call([sys.executable, 'tests/build_only.py'])
 print('PASS: five languages, notices, links, versions and compositor recipes')

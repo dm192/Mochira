@@ -16,6 +16,10 @@ on:
 permissions:
   contents: read
 
+# Tests run before pushing; this workflow builds and validates artifacts only.
+env:
+  MOCHIRA_BUILD_ONLY: "1"
+
 jobs:
   validate:
     if: github.event_name == 'workflow_dispatch' || (!github.event.release.prerelease && !github.event.release.draft)
@@ -52,7 +56,14 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ steps.meta.outputs.sha }}
-      - run: python3 scripts/check.py
+      - name: Require build-only support in the tagged source
+        run: |
+          for f in scripts/build.py platforms/windows/build.cmd platforms/linux/packaging/deb.py; do
+            grep -q MOCHIRA_BUILD_ONLY "$f" || {
+              echo "::error::This tag predates build-only support. Rebuild historical tags using their original release workflow."
+              exit 1
+            }
+          done
       - id: release
         env:
           TITLE: ${{ steps.meta.outputs.title }}
@@ -129,21 +140,15 @@ jobs:
           path: runner
           sparse-checkout: |
             scripts
-            tests
       - env:
           TARGET: ${{ matrix.target }}
           VERSION: ${{ needs.validate.outputs.version }}
           UBUNTU: ${{ matrix.release }}
         run: |
           mkdir "$RUNNER_TEMP/out"
-          # Backport only the cleanup fix for the original 0.0.1 test launcher.
-          if [[ "$VERSION" == 0.0.1 ]]; then
-            echo "aef5f06ee50b9fe98ac64018d68f2737f31e198fda986417c342af8aaebbb70f  source/tests/wayland.sh" | sha256sum -c -
-            cp runner/tests/wayland.sh source/tests/wayland.sh
-          fi
           export SNAPSHOT=$(jq -er .snapshot source/platforms/linux/compositors/*/targets/"$TARGET.json")
           [[ "$SNAPSHOT" =~ ^[0-9]{8}T[0-9]{6}Z$ ]]
-          docker run --rm --workdir /work -e TARGET -e VERSION -e SNAPSHOT \
+          docker run --rm --workdir /work -e TARGET -e VERSION -e SNAPSHOT -e MOCHIRA_BUILD_ONLY \
             -v "$PWD/runner/scripts/ubuntu-ci.sh:/build.sh:ro" \
             -v "$PWD/source:/checkout:ro" -v "$RUNNER_TEMP/out:/output" \
             "ubuntu:$UBUNTU" bash /build.sh

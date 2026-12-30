@@ -7,7 +7,9 @@ cc=${MINGW_CC:-x86_64-w64-mingw32-gcc}
     --preprocessor-arg=-E --preprocessor-arg=-xc app.rc -O coff -o app.o)
 "$cc" -Ibuild -Wall -Wextra -Werror -O2 -s -mwindows platforms/windows/src/pulse.c build/app.o \
     -o dist/Windows/Mochira.exe -lgdi32 -lshell32 -ladvapi32 -lm
-python3 tests/windows.py
-"${CC:-cc}" -Wall -Wextra -Werror -O2 tests/pulse.c -lm -o dist/pulse-test
-python3 tests/pulse.py dist/pulse-test
+if [[ "${MOCHIRA_BUILD_ONLY:-0}" != 1 ]]; then
+    python3 tests/windows.py
+    "${CC:-cc}" -Wall -Wextra -Werror -O2 tests/pulse.c -lm -o dist/pulse-test
+    python3 tests/pulse.py dist/pulse-test
+fi
 python3 scripts/bundle.py windows
