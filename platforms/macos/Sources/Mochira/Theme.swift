@@ -184,6 +184,7 @@ final class CursorTheme {
         }
     }
     private var visible: [Fingerprint: Set<String>] = [:]
+    private var previousArtwork: Set<Fingerprint> = []
     private var pressedNames: Set<String> = []
     var active: Bool { restoration.active }
 
@@ -207,9 +208,10 @@ final class CursorTheme {
         return name
     }
 
-    func apply(_ catalog: CursorCatalog, points: Int = 24) throws {
+    func apply(_ catalog: CursorCatalog, points: Int = 24, compensated: Bool = false) throws {
         guard !active else { throw ThemeError.busy }
-        let images = try catalog.assets.mapValues { try $0.cursor(points: points) }
+        let fullSize = try catalog.assets.mapValues { try $0.cursor(points: points) }
+        let images = compensated ? try fullSize.mapValues { try $0.pressed(90) } : fullSize
         var changes: [(String, CursorImage, CursorImage)] = []
         var hasArrow = false
         for role in catalog.roles.keys.sorted() {
@@ -224,22 +226,62 @@ final class CursorTheme {
         guard hasArrow else {
             throw ThemeError.unavailable
         }
+        // Prepare the entire lookup before changing the first system role.
+        // Old images can remain visible until the owning app changes cursors.
+        // Recognize those for diagnostics only, never enlarge them.
+        for (name, original, image) in changes where image.frames == 1 {
+            for rep in image.images {
+                if let key = Fingerprint(rep, hot: image.hot) {
+                    visible[key, default: []].insert(name)
+                }
+            }
+            if compensated { rememberPrevious(original) }
+        }
+        if compensated {
+            for image in fullSize.values { rememberPrevious(image) }
+        }
         do {
             for (name, original, image) in changes {
                 try restoration.install(name, original: original, image: image)
                 backups[name] = Backup(base: image, applied: image)
-                if image.frames == 1 {
-                    for rep in image.images {
-                        if let key = Fingerprint(rep, hot: image.hot) {
-                            visible[key, default: []].insert(name)
-                        }
-                    }
-                }
             }
         } catch {
             try restore()
             throw error
         }
+    }
+
+    private func rememberPrevious(_ image: CursorImage) {
+        guard image.frames == 1 else { return }
+        for rep in image.images {
+            if let key = Fingerprint(rep, hot: image.hot) { previousArtwork.insert(key) }
+        }
+    }
+
+    func classify(_ cursor: NSCursor?) -> AnimationStatus {
+        guard let cursor else { return .matching }
+        let reps = cursor.image.representations
+        var previous = false
+        var decoded = false
+        for rep in reps {
+            guard let bitmap = rep as? NSBitmapImageRep else { continue }
+            if (bitmap.value(forProperty: .frameCount) as? Int ?? 1) > 1 { return .unmatched }
+            guard let image = bitmap.cgImage, let key = Fingerprint(image, hot: cursor.hotSpot) else { continue }
+            decoded = true
+            if visible[key] != nil { return .compensated }
+            if previousArtwork.contains(key) { previous = true }
+        }
+        if !decoded, let image = cursor.image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+           let key = Fingerprint(image, hot: cursor.hotSpot) {
+            if visible[key] != nil { return .compensated }
+            previous = previousArtwork.contains(key)
+        }
+        return previous ? .matching : .unmatched
+    }
+
+    func matchesStatic(_ image: CGImage, hot: CGPoint) -> Bool {
+        guard let key = Fingerprint(image, hot: hot) else { return false }
+        return visible[key] != nil
     }
 
     // Only update roles whose artwork matches the cursor under the pointer.
@@ -292,6 +334,7 @@ final class CursorTheme {
 
     func restore() throws {
         visible.removeAll()
+        previousArtwork.removeAll()
         pressedNames.removeAll()
         backups.removeAll()
         try restoration.restore()

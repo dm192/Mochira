@@ -18,13 +18,15 @@ Flutter 3.32.8 · `python3 scripts/build.py desktop` · `dist/preview`
 
 ## macOS 13+
 
+Inverse scaling requires the theme and feedback on Apple silicon build 26B123 with the system pointer at 100%. It temporarily enlarges the system pointer to compensate for smaller static artwork. Other cursors may briefly appear larger during transitions. With inverse scaling selected, turning feedback off stops click effects and keeps the theme at its resting size. Disable the theme to release the multiplier.
+
 > **Experimental macOS app.** The system theme is optional. Leave it off to use only the click highlight.
 
 macOS 13 is the deployment target. The original port was tested on Apple silicon with macOS 27.2. Older systems and Intel hardware remain unverified. The universal DMG contains an ad hoc signed app without Apple notarization.
 
 Only one copy per user can apply a theme. Close the other copy before retrying. The helper attempts restoration if the menu app crashes. Avoid force-quitting the helper. Theme image scaling may be delayed or invisible because of system caching.
 
-Under **Click animation**, Automatic and Native scaling currently use Highlight only. No system build has passed the scaling checks yet. To try shrinking, enable Mochira cursors and choose Theme image. Matching static cursors shrink toward 90% while either button is held, stay small during a drag and rebound after the last release. Check Current mode for fallback reasons.
+Under **Click animation**, Automatic currently highlights clicks. With the theme enabled, choose Inverse scaling or Theme image to shrink matching static cursors toward 90% while either button is held. Release the last button to rebound.
 
 Use Xcode 15+ and Python 3.10+ in a virtual environment. In the menu bar, toggle Mochira cursors and click feedback independently. The experimental theme uses private macOS APIs and only changes registered roles it can restore. Custom cursors and the 30-frame beach ball retain their own appearance. Busy animations use 24 frames per 792 ms. Disable the theme or quit normally to restore the previous cursors. After a forced quit, sign out and back in if necessary.
 

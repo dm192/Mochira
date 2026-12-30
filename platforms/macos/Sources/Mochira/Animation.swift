@@ -4,35 +4,37 @@ import Darwin
 #endif
 
 enum AnimationMode: String, CaseIterable {
-    case automatic, native, image, highlight
+    case automatic, compensated, image, highlight
 
     static func saved(_ raw: String?, legacyShrink: Bool?) -> Self {
+        if raw == "native" { return .automatic }
         if let raw, let mode = Self(rawValue: raw) { return mode }
         return legacyShrink == false ? .highlight : .automatic
     }
 
-    // Automatic mode requires visual and input verification. Image scaling
-    // can still be explicitly selected to test the bundled static cursors.
-    func route(theme: Bool, native: Bool, verifiedImage: Bool) -> Self {
-        if self == .highlight { return .highlight }
-        if self != .image && native { return .native }
-        if theme && (self == .image || verifiedImage) { return .image }
-        return .highlight
+    // Inverse scaling defines the resting size of the theme. Turning off
+    // click observation must not replace that theme with full-size artwork.
+    func sessionMode(theme: Bool, feedback: Bool) -> Self {
+        if theme && self == .compensated { return self }
+        return feedback ? self : .highlight
+    }
+
+    func route(theme: Bool) -> Self {
+        guard theme else { return .highlight }
+        switch self {
+        case .compensated, .image: return self
+        case .automatic, .highlight: return .highlight
+        }
     }
 }
 
 enum ScaleABI: String { case float32, float64 }
 
-struct AnimationSupport {
-    let native: ScaleABI?
-    let image: Bool
+enum AnimationSupport {
+    // The probe confirmed Float32 read/write on this build. Opt-in only:
+    // readback alone does not qualify a system for automatic animation.
+    static let compensationABI: ScaleABI? = platform == "26B123/arm64" ? .float32 : nil
 
-    // Only add exact OS build/architecture combinations after the isolated
-    // probe, visual drag tests, input comparisons and recovery checks pass.
-    static let verified: [String: AnimationSupport] = [:]
-    static var current: AnimationSupport {
-        verified[platform] ?? AnimationSupport(native: nil, image: false)
-    }
     static var platform: String {
         #if arch(arm64)
         let arch = "arm64"
@@ -82,7 +84,7 @@ final class ScaleSession {
         do {
             let saved = try PropertyListDecoder().decode(Record.self, from: Data(contentsOf: file))
             guard [saved.base, saved.last, saved.target].allSatisfy({ $0.isFinite && $0 > 0 }),
-                  [saved.last, saved.target].allSatisfy({ (0.89...1.06).contains($0 / saved.base) })
+                  [saved.last, saved.target].allSatisfy({ (0.89...1.17).contains($0 / saved.base) })
             else { throw ThemeError.invalid }
             record = saved
             base = saved.base
@@ -90,7 +92,18 @@ final class ScaleSession {
         } catch CocoaError.fileReadNoSuchFile {}
     }
 
+    // A 90% sprite at 100/90 scale retains its normal visual size. Restore
+    // the original system factor for non-theme pointers and at full press.
+    func compensate(_ percent: Int, matched: Bool) throws {
+        guard base == 1 else { throw ThemeError.unavailable }
+        try apply(matched ? percent : 90, denominator: 90)
+    }
+
     func apply(_ percent: Int) throws {
+        try apply(percent, denominator: 100)
+    }
+
+    private func apply(_ percent: Int, denominator: Int) throws {
         guard !stopped, (90...105).contains(percent) else { throw ThemeError.unavailable }
         let live = try read()
         guard live.isFinite, live > 0 else { throw ThemeError.invalid }
@@ -99,7 +112,7 @@ final class ScaleSession {
             try clear()
             throw ThemeError.unavailable
         }
-        let target = percent == 100 ? base : normalize(base * Double(percent) / 100)
+        let target = percent == denominator ? base : normalize(base * Double(percent) / Double(denominator))
         guard target.isFinite, target > 0 else { throw ThemeError.invalid }
         if live == target { return }
         let next = Record(base: base, last: live, target: target)
@@ -108,7 +121,7 @@ final class ScaleSession {
         do {
             try write(target)
             guard try read() == target else { throw ThemeError.unavailable }
-            if percent == 100 { try clear() }
+            if target == base { try clear() }
         } catch {
             stopped = true
             try restore()
@@ -141,5 +154,5 @@ final class ScaleSession {
 // Single-byte helper responses. The first response doubles as the ready
 // signal. Later messages are sent only when the effective path changes.
 enum AnimationStatus: UInt8 {
-    case highlight = 1, native, image, unmatched, failed
+    case highlight = 1, image = 3, unmatched, failed, compensated, matching
 }

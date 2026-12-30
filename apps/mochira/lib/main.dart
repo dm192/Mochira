@@ -764,7 +764,6 @@ class _MochiraState extends ConsumerState<Mochira> {
                 size = int.parse(v);
               },
             ),
-          if (Platform.isMacOS) Text(t('macThemeHint')),
           if (Platform.isMacOS && !running) Text(t('requiresService')),
           if (yes('installed') && !yes('canApply') && !Platform.isMacOS)
             Text(t('unsupported')),
@@ -831,14 +830,13 @@ class _MochiraState extends ConsumerState<Mochira> {
           if (Platform.isMacOS && running) ...[
             select(
               'animationMode',
-              state['mode'] ?? 'automatic',
+              state['mode'] == 'native' ? 'automatic' : (state['mode'] ?? 'automatic'),
               {
-                for (var v in ['automatic', 'native', 'image', 'highlight'])
+                for (var v in ['automatic', 'compensated', 'image', 'highlight'])
                   v: t(v),
               },
               (v) => api.setFeedbackOptions({'mode': v}),
             ),
-            Text(t(state['effective'] ?? 'animationUnverified')),
             for (final key in ['intensity', 'speed'])
               pair(
                 key,
@@ -874,7 +872,6 @@ class _MochiraState extends ConsumerState<Mochira> {
                 ],
               ),
             ),
-            Text(t('macThemeHint')),
           ],
         ]),
       ];
@@ -931,7 +928,7 @@ class _MochiraState extends ConsumerState<Mochira> {
               'active',
               badge(yes('loaded') ? 'running' : 'stopped', yes('loaded')),
             ),
-            if (state['backend'] == 'xorg') Text(t('macExperimental')),
+            if (state['backend'] == 'xorg') Text(t('xorgExperimental')),
             Text(t('patchHint')),
             guide(),
           ]),

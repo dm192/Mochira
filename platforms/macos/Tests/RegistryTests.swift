@@ -118,6 +118,39 @@ final class RegistryTests: XCTestCase {
         for (local, original) in originals {
             XCTAssertTrue(original.matches(try XCTUnwrap(registry.current(local))))
         }
+        let compensated = CursorTheme(registry: registry, global: false)
+        try compensated.apply(CursorCatalog(roles: roles, assets: catalog.assets), points: 32, compensated: true)
+        for (name, role) in roles {
+            let actual = try XCTUnwrap(registry.current(name))
+            let full = try XCTUnwrap(catalog.assets[role]).cursor(points: 32)
+            XCTAssertEqual(actual.hot, full.hot)
+            XCTAssertTrue(actual.matches(try full.pressed(90)), role)
+            if full.frames == 1 {
+                for rep in actual.images {
+                    XCTAssertTrue(compensated.matchesStatic(rep, hot: actual.hot), role)
+                }
+            } else {
+                XCTAssertTrue(actual.matches(full))
+            }
+        }
+        func cursor(_ frame: CursorImage) -> NSCursor {
+            let image = NSImage(size: frame.size)
+            let bitmap = NSBitmapImageRep(cgImage: frame.images[1])
+            bitmap.size = frame.size
+            image.addRepresentation(bitmap)
+            return NSCursor(image: image, hotSpot: frame.hot)
+        }
+        let fullArrow = try XCTUnwrap(catalog.assets["default"]).cursor(points: 32)
+        let activeArrow = try fullArrow.pressed(90)
+        XCTAssertEqual(compensated.classify(nil), .matching)
+        XCTAssertEqual(compensated.classify(cursor(fullArrow)), .matching)
+        XCTAssertEqual(compensated.classify(cursor(activeArrow)), .compensated)
+        var custom = activeArrow
+        custom.hot.x += 1
+        XCTAssertEqual(compensated.classify(cursor(custom)), .unmatched)
+        XCTAssertEqual(compensated.classify(cursor(activeArrow)), .compensated)
+        try compensated.restore()
+        XCTAssertEqual(compensated.classify(cursor(fullArrow)), .unmatched)
         for asset in catalog.assets.keys.sorted() {
             let cursor = try XCTUnwrap(catalog.assets[asset]).cursor()
             try registry.install(key, cursor, global: false)

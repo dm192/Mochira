@@ -39,7 +39,9 @@ Run the Swift tests after building the app so the registry test can load the bun
 
 ## Click animation modes
 
-Automatic prefers verified native scaling, then verified theme images when the theme is on, then the passive highlight. Native scaling uses the same fallback order. No build is verified yet. Highlight only skips scaling. To test image scaling now, enable Mochira cursors and select Theme image. The helper compares static artwork and hotspots at each available resolution. A mismatch during a drag restores the previously pressed roles and leaves the highlight active. A successful registration cannot prove that WindowServer redrew the pointer.
+Automatic and Highlight only draw a passive highlight. With the theme enabled, choose Inverse scaling or Theme image for press animation. The helper compares static artwork and hotspots at each available resolution. A mismatch during a drag restores the previously pressed roles and leaves the highlight active. A successful registration cannot prove that WindowServer redrew the pointer.
+
+Inverse scaling is opt-in on Apple silicon build 26B123 with the original system multiplier at 1.0. It registers static artwork at 90% about the hotspot and temporarily sets the system multiplier to the animation percentage divided by 90. The helper checks for pointer changes even while idle. Other cursors may briefly appear enlarged until the next check. Automatic mode does not select this path. Test in an isolated login before relying on visible scaling.
 
 At normal speed the first left or right press starts an 800 ms ease toward 90%. The last release starts a 500 ms elastic return. The timer samples both buttons at 60 Hz. Feedback stops on sleep or session deactivation. A previous explicit opt-out of shrinking migrates to Highlight only.
 
@@ -65,4 +67,4 @@ Quit Mochira first. In the isolated session, set the shell variable CONFIRMED_AB
 
 Let the sequence finish. Check the actual visible pointer at 100%, 95%, 90% and 100% of its original size using external video. Verify a stationary hotspot, no flicker and unchanged accessibility preferences at both default and enlarged sizes. A clamped value, invisible change or failed readback disqualifies the build. Keep the lock and scale-recovery.plist intact after any interruption. The next compatible helper or probe retries restoration when the live value matches a recorded write. An unrelated user change cancels scaling.
 
-Use the printed platform key for a local candidate entry in AnimationSupport.verified in Animation.swift. Test the app with this entry before accepting it. Repeat the widget checks, switch between Retina and standard displays during a drag, move over text and custom cursors, switch users, sleep, wake and quit the parent mid-hold. Check that the original size returns and a later user change survives. Qualify the image and native paths independently. Remove the candidate entry if any check fails.
+Test the app separately before enabling support on another build. Repeat the widget checks, switch between Retina and standard displays during a drag, move over text and custom cursors, switch users, sleep, wake and quit the parent mid-hold. Check that the original size returns and a later user change survives.

@@ -43,6 +43,7 @@ def resources():
         folder = RES / f'{lang}.lproj'
         folder.mkdir(exist_ok=True)
         labels = json.loads(path.read_text(encoding='utf8'))
+        labels.pop('xorgExperimental', None)
         (folder / 'Localizable.strings').write_bytes(plistlib.dumps(labels))
 
 

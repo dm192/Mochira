@@ -28,13 +28,10 @@ for tag in langs:
         assert token in guide, (tag,token)
     # The menu and settings use the shared locale catalog. A missing key
     # would otherwise surface as an untranslated identifier in AppKit.
-    marker = messages['macExperimental']
-    assert marker in messages['cursors'] and marker in messages['shrink'], tag
-    for key in ('animationMode', 'automatic', 'native', 'image', 'highlight', 'animationActive',
-                'animationOff', 'animationFailed', 'animationUnmatched', 'animationNeedsTheme',
-                'animationWaiting', 'animationUnverified'):
+    for key in ('animationMode', 'automatic', 'compensated', 'image', 'highlight',
+                'animationOff', 'cursors', 'xorgExperimental'):
         assert key in messages, (tag, key)
-    assert all(marker in messages[key] for key in ('native', 'image')), tag
+    assert not {'native', 'macThemeHint', 'animationActive'} & messages.keys(), tag
     assert messages['animationMode'] in guide and '90%' in guide, tag
     for key in ('home', 'themes', 'service', 'install', 'useTheme', 'restore', 'uninstall',
                 'installed', 'absent', 'active', 'running', 'stopped', 'run', 'stop', 'restart',
@@ -43,7 +40,6 @@ for tag in langs:
                 'requiresService', 'managedOnly'):
         assert key in messages, (tag, key)
     assert 'scripts/build.py desktop' in guide, tag
-    assert 'macOS' in messages['macThemeHint'], tag
     assert 'Ctrl+Alt+F3' in guide and '## macOS 13+' in guide, tag
     assert 'ppy Pty Ltd' in messages['notice']
     legal = (terms/f'{tag}.md').read_text(encoding='utf8')

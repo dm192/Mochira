@@ -79,15 +79,14 @@ final class RestorationTests: XCTestCase {
     }
 
     // A short-lived stand-in exercises the real pipes without using WindowServer.
+    // Use a stable executable so macOS script launch checks do not race the IPC deadlines.
     private func helper(_ script: String, action: (ThemeSession) -> Void = { _ in },
                         status: @escaping (AnimationStatus) -> Void = { _ in },
                         check: @escaping (Error?) -> Void) throws {
-        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: path) }
-        try ("#!/bin/sh\n" + script + "\n").write(to: path, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path.path)
         let done = expectation(description: "helper completion")
-        let session = try ThemeSession(points: 24, status: status, executable: path, startTimeout: 0.5,
+        let session = try ThemeSession(points: 24, status: status,
+                                       executable: URL(fileURLWithPath: "/bin/sh"),
+                                       arguments: ["-c", script], startTimeout: 0.5,
                                        stopTimeout: 0.4) { error in
             check(error)
             done.fulfill()
@@ -120,23 +119,31 @@ final class RestorationTests: XCTestCase {
         let script = """
         printf '\\001'
         test "$(dd bs=1 count=1 2>/dev/null)" = d || exit 1
+        printf '\\003'
         cat >/dev/null
         """
+        weak var child: ThemeSession?
         try helper(script, action: { session in
+            child = session
             session.scale(90)
             session.scale(100)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { session.stop() }
+        }, status: { state in
+            // Wait until the child confirms the final frame before closing its pipe.
+            if state == .image { child?.stop() }
         }) { XCTAssertNil($0) }
     }
 
     func testBlockedWriterDoesNotHangShutdown() throws {
-        try helper("printf '\\001'; sleep 2", action: { session in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                // Exceed the pipe capacity while the child ignores stdin.
-                for _ in 0..<200_000 { session.scale(90) }
-                session.scale(100)
-            }
+        weak var child: ThemeSession?
+        var started = false
+        try helper("printf '\\001'; sleep 2", action: { child = $0 }, status: { _ in
+            // Before acknowledgement scale() coalesces all frames into one byte.
+            guard let child else { return XCTFail("Missing ready session") }
+            started = true
+            for _ in 0..<200_000 { child.scale(90) }
+            child.scale(100)
         }) { error in
+            XCTAssertTrue(started)
             guard case ThemeError.timeout? = error as? ThemeError else {
                 return XCTFail("Expected a bounded shutdown")
             }
