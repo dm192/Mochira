@@ -1,6 +1,6 @@
 # Mochira desktop preview
 
-Mochira manages the bundled cursor theme and native click feedback. The UI renders a local preview of all 49 roles. Closing the window leaves the selected service running. Opening the app does not enable login items or apply a theme. Exit a legacy tray or menu app before starting its replacement. Preview packages are independent of the current release workflow.
+Mochira manages the bundled cursor theme and native click feedback. The UI renders a local preview of all 49 roles. Closing the window leaves the selected service running. Opening the app does not enable login items or apply a theme. Exit a legacy tray or menu app before starting its replacement. The desktop release workflow publishes separate Mochira-Client packages.
 
 ## Build on each host
 
@@ -39,3 +39,11 @@ Before removing a preview, restore and uninstall its theme, turn off startup, st
 The combined package includes [mochira-pack](../../motion/README.md) and needs a Python runtime. On Windows use python on PATH and on macOS use python3. Install the requirements from motion/requirements.txt in that interpreter. Linux uses /usr/bin/python3 with python3-jsonschema, python3-pil, python3-gi-cairo and gir1.2-rsvg-2.0. To select a [self-hosted store](../../community/README.md), set MOCHIRA_STORE to its HTTPS origin before building. The local default is http://localhost:8080.
 
 On the same Linux session object, io.github.dm192.Mochira.Feedback2 provides GetProfile() → ay, SetProfile(ay) and ResetProfile(). Use `mochiractl profile`, `mochiractl set-profile < profile.bin` and `mochiractl reset-profile`. Set and reset check compatibility and the running backend. Wayland patches reload on directory changes and acknowledge the profile via a PID-specific file. The Xorg session owner stores the profile on its unmapped window. The server reads the property at press time. Old backends retain their built-in animation.
+
+## Web installation
+
+Install the Windows Setup or Linux DEB, or drag the macOS application to Applications. Portable Windows and Linux builds can register links from Settings. Linux portable registration uses desktop-file-utils. Unregister before moving a portable folder. If your desktop offers several handlers, choose Mochira. Browser policies may require manual .mochira import.
+
+The application handles `mochira://install?store=https%3A%2F%2Fstore.example.com&work=demo.sakura&version=42`. The version is the public API record ID. First use asks for the exact HTTPS origin (local development also permits HTTP localhost and 127.0.0.1). Settings lists trusted origins and allows revocation. This trust permits anonymous downloads for preview only. The app never forwards an account token or changes the configured store. Verify the source independently. A package checksum verifies consistency with that source, not its reputation.
+
+The temporary package is checked against the published revision, previewed locally and imported only on confirmation. A canceled preview can count as a download. The installed work stays inactive until explicitly applied. A conflicting version in the library is preserved.

@@ -6,11 +6,13 @@
 
 對照同一 Release 的 SHA256SUMS 校驗檔案。49 種狀態中，等待與後臺忙碌採用 48 幀動畫。只安裝主題不會產生點選反饋。
 
-[GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
+[GitHub Releases](https://github.com/dm192/Mochira/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
 ## [Mochira 桌面預覽版](../../apps/mochira/README.md)
 
 可預覽、安裝及套用內建游標主題，移除前請先還原原有配置。點擊回饋由獨立服務管理，關閉主視窗後繼續執行。macOS 安裝主題前須啟動服務，停止時會還原游標。Linux 須載入相符的新修補程式才能即時切換回饋，安裝及回復仍使用下方指令碼。
+
+在社群網站的 `/download` 取得桌面預覽版。開啟已發佈的作品，選取版本並按「在 Mochira 中安裝」。首次連線時請核對商店網域。程式會匿名下載暫存檔並顯示預覽，確認匯入後再從收藏庫另行套用。可在設定中撤銷信任。Windows 和 Linux 可攜版需在設定中註冊網頁連結，移動前請取消註冊。瀏覽器若封鎖開啟程式，請下載 `.mochira` 後手動匯入。舊版獨立工具不支援網頁連結。
 
 Flutter 3.32.8 · `python3 scripts/build.py desktop` · `dist/preview`
 

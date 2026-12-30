@@ -94,3 +94,54 @@ class Publication(TransactionTestCase):
             )
             self.assertEqual(staff.post(review, dict(decision="remove", reason="test")).status_code, 200)
             self.assertEqual(self.client.get(url + "/download").status_code, 404)
+
+
+class ClientReleases(TransactionTestCase):
+    def test_only_client_installer_assets_and_stale_fallback(self):
+        from django.core.cache import cache
+        from unittest.mock import patch
+        from requests import Timeout
+        from .releases import KEY
+
+        def clear():
+            cache.delete_many([KEY, KEY + "-last"])
+
+        clear()
+        self.addCleanup(clear)
+        url = "/api/v1/client/releases"
+        with patch("store.releases.requests.get") as fetch:
+
+            def release(version, **overrides):
+                return dict(
+                    tag_name="v" + version,
+                    draft=False,
+                    published_at="2026-01-01T00:00:00Z",
+                    prerelease=overrides.get("prerelease", False),
+                    assets=[
+                        dict(name=name, digest="sha256:" + "a" * 64, size=12, state="uploaded")
+                        for name in [
+                            f"Mochira-Client-{version}-linux-amd64.deb",
+                            f"Mochira-{version}-Windows-x64-Setup.exe",
+                            f"Mochira-Client-{version}-other.exe",
+                        ]
+                    ],
+                )
+
+            fetch.return_value.json.return_value = [
+                release("0.3.0", prerelease=True),
+                release("0.2.10"),
+                release("0.2.9"),
+            ]
+            first = self.client.get(url).json()
+            self.assertFalse(first["stale"])
+            (item,) = first["items"]
+            self.assertEqual(item["version"], "0.2.10")
+            self.assertEqual(item["sha256"], "a" * 64)
+            self.assertTrue(item["url"].endswith("/v0.2.10/Mochira-Client-0.2.10-linux-amd64.deb"))
+            self.assertEqual(self.client.get(url).json(), first)
+            fetch.assert_called_once()
+            cache.delete(KEY)
+            fetch.side_effect = Timeout()
+            self.assertEqual(self.client.get(url).json(), dict(first, stale=True))
+            clear()
+            self.assertEqual(self.client.get(url).json(), {"items": [], "stale": True})

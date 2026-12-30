@@ -1,4 +1,7 @@
 import 'community.dart';
+import 'links.dart';
+import 'marketplace.dart' show pack;
+import 'package:http/http.dart' as http;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -19,7 +22,7 @@ const languages = {
 };
 final platformProvider = Provider<MochiraPlatform>((ref) => LocalPlatform());
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final catalog = jsonDecode(
     await rootBundle.loadString('assets/catalog.json'),
@@ -32,7 +35,15 @@ Future<void> main() async {
   } on FormatException {
     prefs = {};
   }
-  runApp(ProviderScope(child: Mochira(catalog, prefs)));
+  runApp(
+    ProviderScope(
+      child: Mochira(
+        catalog,
+        prefs,
+        initial: args.length == 1 ? args.first : null,
+      ),
+    ),
+  );
 }
 
 String systemLanguage(Locale locale) {
@@ -48,8 +59,9 @@ String systemLanguage(Locale locale) {
 }
 
 class Mochira extends ConsumerStatefulWidget {
-  const Mochira(this.catalog, this.prefs, {super.key});
+  const Mochira(this.catalog, this.prefs, {this.initial, super.key});
   final Values catalog, prefs;
+  final String? initial;
   @override
   ConsumerState<Mochira> createState() => _MochiraState();
 }
@@ -57,6 +69,128 @@ class Mochira extends ConsumerStatefulWidget {
 class _MochiraState extends ConsumerState<Mochira> {
   late final api = ref.read(platformProvider);
   late final prefs = widget.prefs;
+  static const channel = MethodChannel('mochira/links');
+  final nav = GlobalKey<NavigatorState>();
+  String? imported;
+  int libraryRevision = 0;
+  bool processing = false;
+  List<String> get trusted =>
+      (prefs['trustedStores'] as List? ?? []).cast<String>();
+  BuildContext get dialogContext => nav.currentState!.overlay!.context;
+
+  Future<void> handleLink(String raw) async {
+    if (processing || raw.isEmpty || !mounted) return;
+    processing = true;
+    final client = http.Client();
+    try {
+      final link = InstallLink.parse(raw);
+      if (!trusted.contains(link.store)) {
+        if (!await linkPrompt(
+          dialogContext,
+          t('trustStore'),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [SelectableText(link.store), Text(t('trustHint'))],
+          ),
+          t('confirm'),
+          t,
+        )) {
+          return;
+        }
+        await save('trustedStores', [...trusted, link.store]);
+      }
+      if (!mounted) return;
+      setState(() => fetching = true);
+      await link.preview(client, (data, file, hash) async {
+        if (!mounted) return;
+        setState(() => fetching = false);
+        if (!await linkPrompt(
+          dialogContext,
+          t('importPack'),
+          packagePreview(data, link.store, hash, t),
+          t('importPack'),
+          t,
+        )) {
+          return;
+        }
+        final result = await pack(['import', file.path, '--sha256', hash]);
+        if (!mounted) return;
+        final apply = await showDialog<bool>(
+          context: dialogContext,
+          builder: (ctx) => AlertDialog(
+            title: Text(t('installed')),
+            content: Text(t('libraryOnly')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(t('library')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(t('chooseApply')),
+              ),
+            ],
+          ),
+        );
+        if (mounted && apply != null) {
+          setState(() {
+            page = 7;
+            libraryRevision++;
+            imported = apply ? result['path'] : null;
+          });
+        }
+      });
+    } catch (e) {
+      if (mounted) {
+        await linkPrompt(
+          dialogContext,
+          t('linkError'),
+          Text(
+            e is HttpException
+                ? 'HTTP ${e.message}'
+                : e.toString().contains('Version already occupied')
+                ? t('occupied')
+                : e.toString().contains('Upgrade Mochira')
+                ? t('upgrade')
+                : t('linkHint'),
+          ),
+          null,
+          t,
+        );
+      }
+    } finally {
+      client.close();
+      processing = false;
+      if (mounted) setState(() => fetching = false);
+    }
+  }
+
+  bool fetching = false;
+  Future<void> portable(bool enable) async {
+    try {
+      await registerPortable(enable);
+      if (mounted) {
+        await linkPrompt(
+          dialogContext,
+          'Mochira',
+          Text(t(enable ? 'linkOn' : 'linkOff')),
+          null,
+          t,
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        await linkPrompt(
+          dialogContext,
+          t('linkError'),
+          Text(t('linkHint')),
+          null,
+          t,
+        );
+      }
+    }
+  }
+
   int page = 0;
   int? size;
   String role = 'default';
@@ -96,6 +230,23 @@ class _MochiraState extends ConsumerState<Mochira> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      channel.setMethodCallHandler((call) async {
+        if (call.method == 'open' && call.arguments is String) {
+          unawaited(handleLink(call.arguments));
+        }
+      });
+      try {
+        final pending = await channel.invokeMethod<String>('ready');
+        final raw = pending != null && pending.isNotEmpty
+            ? pending
+            : widget.initial;
+        if (raw != null) await handleLink(raw);
+      } on MissingPluginException {
+        /* Widget test without a host runner. */
+      }
+    });
     refresh();
     timer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!busy && !reading) {
@@ -106,6 +257,7 @@ class _MochiraState extends ConsumerState<Mochira> {
 
   @override
   void dispose() {
+    channel.setMethodCallHandler(null);
     timer?.cancel();
     super.dispose();
   }
@@ -156,7 +308,7 @@ class _MochiraState extends ConsumerState<Mochira> {
     }
   }
 
-  Future<void> save(String key, String value) async {
+  Future<void> save(String key, Object value) async {
     setState(() {
       prefs[key] = value;
     });
@@ -188,6 +340,19 @@ class _MochiraState extends ConsumerState<Mochira> {
 
     final parts = language.split('-');
     return MaterialApp(
+      navigatorKey: nav,
+      builder: (ctx, child) => Stack(
+        children: [
+          child!,
+          if (fetching)
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: LinearProgressIndicator(),
+            ),
+        ],
+      ),
       title: 'Mochira',
       debugShowCheckedModeBanner: false,
       theme: theme(Brightness.light),
@@ -269,6 +434,7 @@ class _MochiraState extends ConsumerState<Mochira> {
                               borderRadius: BorderRadius.circular(14),
                               onTap: () => setState(() {
                                 page = i;
+                                imported = null;
                               }),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -507,7 +673,8 @@ class _MochiraState extends ConsumerState<Mochira> {
           page,
           t,
           (widget.catalog["roles"] as Values).keys.toList(),
-          key: ValueKey(page),
+          initialPath: page == 7 ? imported : null,
+          key: ValueKey((page, libraryRevision)),
         ),
       ];
     }
@@ -772,6 +939,34 @@ class _MochiraState extends ConsumerState<Mochira> {
     }
     if (page == 4) {
       return [
+        panel([
+          Text(t('trustedStores')),
+          for (final origin in trusted)
+            ListTile(
+              title: Text(origin),
+              trailing: IconButton(
+                tooltip: t('uninstall'),
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => save(
+                  'trustedStores',
+                  trusted.where((s) => s != origin).toList(),
+                ),
+              ),
+            ),
+          if (!Platform.isMacOS)
+            Wrap(
+              children: [
+                TextButton(
+                  onPressed: () => portable(true),
+                  child: Text(t('registerLink')),
+                ),
+                TextButton(
+                  onPressed: () => portable(false),
+                  child: Text(t('removeLink')),
+                ),
+              ],
+            ),
+        ]),
         panel([
           select('language', prefs['language'] ?? 'auto', {
             'auto': t('auto'),

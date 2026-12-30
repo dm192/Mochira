@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
+  MonitorDown,
   ChevronRight,
   ChevronLeft,
   Search,
@@ -21,6 +22,7 @@ import { Account, call, Item, Stats } from "./api";
 import { languages, Lang, translator } from "./language";
 import { Details } from "./detail";
 import { Upload as UploadForm, Modal } from "./dialogs";
+import { DownloadPage } from "./download";
 import { Dashboard } from "./dashboard";
 import { Catalog, Featured } from "./catalog";
 
@@ -85,6 +87,7 @@ export default function Page() {
       const user = await get<Account>("me");
       if (ctrl.signal.aborted) throw Error();
       account(user);
+      if (section === "download") return { rows: [] };
       if (dashboard) {
         if (!user.id || (review && !user.staff)) throw Error("denied");
         const query = new URLSearchParams({ offset: String(offset) });
@@ -181,6 +184,7 @@ export default function Page() {
   const Mode = modes[mode as keyof typeof modes];
   const links = [
     ["", "explore", Compass],
+    ["download", "getApp", MonitorDown],
     ["favorites", "saved", Heart],
     ["studio", "studio", Upload],
     ...(me.staff ? [["review", "review", ShieldCheck] as const] : []),
@@ -221,7 +225,7 @@ export default function Page() {
                 href={"/" + path}
                 className={section === path ? "active" : ""}
                 onClick={(e) => {
-                  if (path && !me.id) {
+                  if (path && path !== "download" && !me.id) {
                     e.preventDefault();
                     sign();
                   }
@@ -264,7 +268,9 @@ export default function Page() {
         </div>
       </header>
       <main className="container">
-        {error ? (
+        {section === "download" ? (
+          <DownloadPage t={t} />
+        ) : error ? (
           <div className="empty">
             <h2>{t(["missing", "denied"].includes(error) ? error : "error")}</h2>
             <button className="primary" onClick={error === "denied" ? sign : reload}>
@@ -357,6 +363,7 @@ export default function Page() {
       </main>
       <footer className="container row spread">
         <span>© Mochira</span>
+        <a href="/download">{t("getApp")}</a>
         <button className="row" onClick={upload}>
           <Upload />
           {t("upload")}

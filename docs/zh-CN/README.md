@@ -6,11 +6,13 @@
 
 对照同一 Release 的 SHA256SUMS 校验文件。49 种状态中，等待与后台忙碌采用 48 帧动画。只安装主题不会产生点击反馈。
 
-[GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
+[GitHub Releases](https://github.com/dm192/Mochira/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
 ## [Mochira 桌面预览版](../../apps/mochira/README.md)
 
 可预览、安装和应用内置指针主题，卸载前先恢复原方案。点击反馈由独立服务管理，关闭主窗口后服务继续运行。macOS 安装主题前须启动服务，停止服务会恢复原光标。Linux 仅在已加载匹配的新补丁时支持即时开关反馈，补丁安装和回滚仍使用下方脚本。
+
+在社区网站的 `/download` 获取桌面预览版。打开已发布作品，选择版本并点击「在 Mochira 中安装」。首次连接时请核对商店域名。客户端会匿名下载临时文件并显示预览，确认导入后再从作品库单独应用。设置中可以撤销信任。Windows 和 Linux 便携版需在设置中注册网页唤起，移动目录前先取消注册。若浏览器阻止唤起，可直接下载 `.mochira` 并导入。旧版独立工具不支持网页唤起。
 
 Flutter 3.32.8 · `python3 scripts/build.py desktop` · `dist/preview`
 

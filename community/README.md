@@ -63,3 +63,11 @@ For a live integration check in a private demo stack, run `docker compose exec a
 
 
 For the browser test, install Python Playwright alongside the [motion tooling](../motion/README.md) dependencies. Use system Chromium or run `python -m playwright install chromium`. With the local demo running, execute `python tests/ui.py` from this directory. The test uses isolated creator, reviewer and guest sessions to upload, publish, download, favorite, report and remove a unique work. It leaves the removed revision and audit entries in the demo database.
+
+## Desktop downloads and web installation
+
+The public `/download` page uses `GET /api/v1/client/releases`. The API reads the latest 100 GitHub releases from dm192/Mochira, selecting the newest stable desktop client per platform, architecture and package format with a GitHub SHA-256 digest. Allow outbound HTTPS to api.github.com. Successful results are cached for 15 minutes. If the index fails, the API returns the last cached result with `stale: true` and retries after one minute. The default Django cache is per process. Downloads go directly to GitHub.
+
+The desktop workflow runs on stable release publication or manual dispatch against a published tag. Manual builds default to artifacts only. Enable upload to attach the inspected packages and CLIENT-SHA256SUMS to the matching release. Set the GitHub repository variable MOCHIRA_STORE to the HTTPS origin for the built-in store. Without it the development store defaults to localhost. Web installation works independently using the [desktop link protocol](../apps/mochira/README.md#web-installation). Older release assets cannot handle install links.
+
+For a local smoke test, select a published version in a desktop browser and choose Install in Mochira. Check the trust prompt, cancel the preview, reopen the same link with the app running and confirm import. Check that the library contains the selected version and the active settings have not changed. Revoke trust and verify the next launch asks again.

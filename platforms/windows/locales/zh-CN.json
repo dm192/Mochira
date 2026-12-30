@@ -94,5 +94,18 @@
   "hotspot": "热点",
   "localOnly": "导入后可单独应用，应用会更改桌面设置。",
   "drafts": "草稿",
-  "submission": "投稿"
+  "submission": "投稿",
+  "trustStore": "信任此商店？",
+  "trustHint": "允许从此地址匿名下载作品用于预览。可在设置中撤销。",
+  "trustedStores": "可信商店",
+  "libraryOnly": "仅导入本地库，需另行应用。",
+  "chooseApply": "选择应用内容",
+  "linkError": "无法完成请求",
+  "linkHint": "请检查链接、网络、作品包完整性及 Python 依赖。",
+  "occupied": "本地库中已有内容不同的同名版本。",
+  "upgrade": "请更新 Mochira 再导入。",
+  "registerLink": "注册网页唤起",
+  "removeLink": "取消网页唤起注册",
+  "linkOn": "已注册网页唤起",
+  "linkOff": "已取消注册"
 }

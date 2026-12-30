@@ -10,6 +10,13 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    AppDelegate.links = FlutterMethodChannel(name: "mochira/links",
+        binaryMessenger: flutterViewController.engine.binaryMessenger)
+    AppDelegate.links?.setMethodCallHandler { _, reply in
+      AppDelegate.ready = true
+      reply(AppDelegate.pending)
+      AppDelegate.pending = nil
+    }
     super.awakeFromNib()
   }
 }

@@ -1210,3 +1210,87 @@ input[type="checkbox"] {
     animation: none !important;
   }
 }
+.downloads {
+  gap: 30px;
+}
+.downloadHero {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  align-items: center;
+  gap: 36px;
+  padding: 4%;
+  border-radius: 28px;
+  background: #ffe1ed url(/wave.svg) center/cover;
+  color: var(--hero);
+  overflow: hidden;
+}
+.downloadHero h1 {
+  font-size: clamp(32px, 4.3vw, 66px);
+  letter-spacing: -0.045em;
+  line-height: 1.14;
+}
+.downloadHero .stack {
+  align-items: flex-start;
+  gap: 20px;
+}
+.downloadHero p {
+  color: #53354e;
+  font-size: 17px;
+  max-width: 30em;
+}
+.downloadHero img {
+  width: 100%;
+  border-radius: 12px;
+  box-shadow: 0 16px 44px #4c123538;
+}
+.downloadHero .badge {
+  position: static;
+  background: #fff9;
+  color: #a62755;
+}
+.downloadHero .primary {
+  background: #211a2f;
+  color: white;
+  padding: 15px 25px;
+}
+.platforms {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.platforms .panel {
+  justify-content: flex-start;
+  gap: 18px;
+}
+.platforms .currentSystem {
+  border-color: var(--accent);
+}
+.downloads .package {
+  gap: 7px;
+}
+.downloads p:not(.downloadHero p) {
+  margin-top: 7px;
+  color: var(--dim);
+}
+.downloads code {
+  word-break: break-all;
+}
+#packages {
+  scroll-margin-top: 100px;
+}
+@media (max-width: 960px) {
+  .platforms {
+    grid-template-columns: 1fr;
+  }
+  .downloadHero {
+    grid-template-columns: 1fr;
+    padding: 7%;
+    gap: 24px;
+  }
+  .downloads {
+    gap: 20px;
+  }
+  .downloadHero .stack {
+    gap: 13px;
+  }
+}

@@ -6,11 +6,13 @@
 
 같은 Release의 SHA256SUMS와 대조하십시오. 49개 상태 중 대기와 백그라운드 작업은 48프레임으로 움직입니다. 테마만으로는 클릭에 반응하지 않습니다.
 
-[GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
+[GitHub Releases](https://github.com/dm192/Mochira/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
 ## [Mochira 데스크톱 미리 보기](../../apps/mochira/README.md)
 
 기본 제공 테마를 미리 보고 설치하거나 적용할 수 있습니다. 제거 전 원래 테마로 복원하세요. 클릭 효과 서비스는 창을 닫아도 계속 실행됩니다. macOS에서는 테마 설치 전에 서비스를 시작하세요. 중지하면 커서가 복원됩니다. Linux에서 효과를 즉시 전환하려면 버전이 맞는 새 패치가 필요합니다. 설치와 복구는 아래 스크립트를 사용하세요.
+
+커뮤니티 사이트의 `/download`에서 데스크톱 미리 보기 버전을 받으세요. 공개된 버전을 고르고 “Mochira에서 설치”를 누르세요. 처음 연결할 때 스토어 도메인을 확인하세요. 익명으로 임시 파일을 받아 미리 본 후 가져오고 라이브러리에서 별도로 적용합니다. 설정에서 신뢰를 취소할 수 있습니다. Windows와 Linux 휴대용 버전은 설정에서 링크를 등록하고 이동 전에 해제하세요. 브라우저가 차단하면 `.mochira` 파일을 직접 가져오세요. 이전 도구는 지원하지 않습니다.
 
 Flutter 3.32.8 · `python3 scripts/build.py desktop` · `dist/preview`
 

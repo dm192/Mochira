@@ -22,6 +22,24 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
 
+  if (command_line_arguments.size() > 1) return EXIT_FAILURE;
+  if (!command_line_arguments.empty()) {
+    auto& uri = command_line_arguments.front();
+    if (uri.size() > 2048) return EXIT_FAILURE;
+    HWND existing = FindWindowW(L"MochiraDesktopWindow", L"Mochira");
+    if (existing) {
+      COPYDATASTRUCT data{1, static_cast<DWORD>(uri.size()), uri.data()};
+      DWORD_PTR accepted = 0;
+      SendMessageTimeoutW(existing, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&data),
+                          SMTO_ABORTIFHUNG, 3000, &accepted);
+      if (accepted) {
+        if (IsIconic(existing)) ShowWindow(existing, SW_RESTORE);
+        SetForegroundWindow(existing);
+        return EXIT_SUCCESS;
+      }
+      return EXIT_FAILURE;
+    }
+  }
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);

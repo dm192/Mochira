@@ -94,5 +94,18 @@
   "hotspot": "ホットスポット",
   "localOnly": "適用するとデスクトップ設定が変わります。",
   "drafts": "下書き",
-  "submission": "投稿"
+  "submission": "投稿",
+  "trustStore": "このストアを信頼しますか？",
+  "trustHint": "このサイトからプレビュー用に匿名でダウンロードします。設定で取り消せます。",
+  "trustedStores": "信頼済みのストア",
+  "libraryOnly": "ライブラリに追加後、別途適用してください。",
+  "chooseApply": "適用する項目を選択",
+  "linkError": "処理できませんでした",
+  "linkHint": "リンク、ネットワーク、パッケージ、Python 依存関係を確認してください。",
+  "occupied": "同じバージョンの内容が異なります。",
+  "upgrade": "Mochira を更新してください。",
+  "registerLink": "リンクを登録",
+  "removeLink": "リンク登録を解除",
+  "linkOn": "登録しました",
+  "linkOff": "解除しました"
 }

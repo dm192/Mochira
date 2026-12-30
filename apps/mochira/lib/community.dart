@@ -8,9 +8,16 @@ import 'studio.dart';
 
 class CommunityPage extends StatefulWidget {
   final int page;
+  final String? initialPath;
   final String Function(String) t;
   final List<String> roles;
-  const CommunityPage(this.page, this.t, this.roles, {super.key});
+  const CommunityPage(
+    this.page,
+    this.t,
+    this.roles, {
+    this.initialPath,
+    super.key,
+  });
   @override
   State<CommunityPage> createState() => _CommunityPageState();
 }
@@ -29,7 +36,14 @@ class _CommunityPageState extends State<CommunityPage> {
   @override
   void initState() {
     super.initState();
-    run(load);
+    run(() async {
+      await load();
+      for (final row in rows) {
+        if (widget.initialPath != null && row['path'] == widget.initialPath) {
+          await inspect(row);
+        }
+      }
+    });
   }
 
   @override

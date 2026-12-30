@@ -633,6 +633,75 @@
           }
         ]
       }
+    },
+    "/api/v1/client/releases": {
+      "get": {
+        "summary": "Desktop client packages from public GitHub releases",
+        "responses": {
+          "200": {
+            "description": "Newest compatible assets per target. During outages stale is true and items may be empty.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "stale"
+                  ],
+                  "properties": {
+                    "stale": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "platform",
+                          "arch",
+                          "format",
+                          "version",
+                          "published",
+                          "sha256",
+                          "url",
+                          "size"
+                        ],
+                        "properties": {
+                          "platform": {
+                            "type": "string"
+                          },
+                          "arch": {
+                            "type": "string"
+                          },
+                          "format": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "string"
+                          },
+                          "published": {
+                            "type": "string"
+                          },
+                          "sha256": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer",
+                            "description": "Bytes"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

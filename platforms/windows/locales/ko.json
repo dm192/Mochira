@@ -94,5 +94,18 @@
   "hotspot": "핫스폿",
   "localOnly": "적용하면 데스크톱 설정이 바뀝니다.",
   "drafts": "초안",
-  "submission": "제출"
+  "submission": "제출",
+  "trustStore": "이 스토어를 신뢰할까요?",
+  "trustHint": "미리보기를 위해 이 주소에서 익명으로 다운로드합니다. 설정에서 취소할 수 있습니다.",
+  "trustedStores": "신뢰하는 스토어",
+  "libraryOnly": "라이브러리에 추가한 후 별도로 적용하세요.",
+  "chooseApply": "적용 항목 선택",
+  "linkError": "요청을 완료할 수 없습니다",
+  "linkHint": "링크, 네트워크, 패키지 무결성 및 Python 의존성을 확인하세요.",
+  "occupied": "같은 버전의 내용이 다릅니다.",
+  "upgrade": "Mochira를 업데이트하세요.",
+  "registerLink": "링크 등록",
+  "removeLink": "링크 등록 해제",
+  "linkOn": "등록됨",
+  "linkOff": "등록 해제됨"
 }

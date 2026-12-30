@@ -130,13 +130,13 @@ def bundle(version):
         (root / 'DEBIAN').mkdir()
         (root / 'DEBIAN/control').write_text(
             f'Package: mochira-preview\nVersion: {version}\nArchitecture: amd64\nMaintainer: Mochira contributors\n'
-            'Depends: libgtk-3-0t64, libstdc++6, python3-gi, python3-gi-cairo, gir1.2-rsvg-2.0, python3-jsonschema, python3-pil, libsecret-1-0, libjsoncpp25 | libjsoncpp26, gir1.2-glib-2.0\nDescription: Mochira desktop preview\n')
+            'Depends: libgtk-3-0t64, libstdc++6, python3-gi, python3-gi-cairo, gir1.2-rsvg-2.0, python3-jsonschema, desktop-file-utils, python3-pil, libsecret-1-0, libjsoncpp25 | libjsoncpp26, gir1.2-glib-2.0\nDescription: Mochira desktop preview\n')
         shutil.copytree(out, root / 'opt/mochira', symlinks=True)
         launch = root / 'usr/share/applications'
         launch.mkdir(parents=True)
         shutil.copy(ASSETS / 'brand.png', root / 'opt/mochira/brand.png')
         (launch / 'mochira.desktop').write_text('[Desktop Entry]\nType=Application\nName=Mochira\n'
-            'Exec=/opt/mochira/mochira\nIcon=/opt/mochira/brand.png\nCategories=Settings;\n')
+            'Exec=/opt/mochira/mochira %u\nMimeType=x-scheme-handler/mochira;\nIcon=/opt/mochira/brand.png\nCategories=Settings;\n')
         (root / 'usr/bin').mkdir()
         (root / 'usr/bin/mochiractl').symlink_to('/opt/mochira/mochiractl')
         (root / 'usr/bin/mochira-pack').symlink_to('/opt/mochira/motion/mochira-pack')
@@ -160,7 +160,7 @@ def main(component, version):
             run(sys.executable, 'platforms/macos/build.py', '--service', '--version', version)
     if component != 'service':
         assets(version)
-        store = os.environ.get('MOCHIRA_STORE', 'http://localhost:8080')
+        store = os.environ.get('MOCHIRA_STORE') or 'http://localhost:8080'
         run('flutter', 'build', HOST, '--release', '--build-name=' + version,
             '--dart-define=MOCHIRA_STORE=' + store, cwd=APP)
     if component == 'desktop':

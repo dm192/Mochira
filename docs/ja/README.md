@@ -6,11 +6,13 @@
 
 同じ Release の SHA256SUMS と照合してください。49 状態のうち待機とバックグラウンド処理は 48 フレームで動きます。テーマ単体ではクリックに反応しません。
 
-[GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
+[GitHub Releases](https://github.com/dm192/Mochira/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
 ## [Mochira デスクトッププレビュー](../../apps/mochira/README.md)
 
 内蔵テーマのプレビュー、インストール、適用ができます。削除前に元のテーマに戻してください。クリック効果のサービスはウィンドウを閉じても動作します。macOS ではテーマのインストール前にサービスを起動し、停止するとカーソルが元に戻ります。Linux で効果を即時に切り替えるには対応する新版パッチが必要です。導入と復元には下記スクリプトを使用します。
+
+コミュニティサイトの `/download` からデスクトッププレビュー版を入手してください。公開済みのバージョンを選び「Mochira でインストール」を押します。初回はストアのドメインを確認します。匿名で一時ファイルを取得し、プレビュー後にインポートします。適用はライブラリから行います。設定で信頼を取り消せます。Windows と Linux のポータブル版は設定でリンクを登録し、移動前に解除してください。開けない場合は `.mochira` を手動でインポートしてください。旧ツールは非対応です。
 
 Flutter 3.32.8 · `python3 scripts/build.py desktop` · `dist/preview`
 

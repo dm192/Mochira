@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Install } from "./download";
 import { Download, Heart, Flag, ShieldCheck, Check, Star } from "lucide-react";
 import { Item, Account, title, png } from "./api";
 import { Lang, T } from "./language";
@@ -105,10 +106,14 @@ export function Details({
         )}
         {x.state === "published" && (
           <div className="row wrap">
-            <a className="primary" href={"/api/v1/versions/" + x.id + "/download"}>
-              <Download />
-              {t("download")}
-            </a>
+            {!compact ? (
+              <Install item={x} t={t} />
+            ) : (
+              <a className="primary" href={"/api/v1/versions/" + x.id + "/download"}>
+                <Download />
+                {t("download")}
+              </a>
+            )}
             <button className="soft" onClick={() => save(x)}>
               <Heart fill={saved ? "currentColor" : "none"} />
               {t(saved ? "unsave" : "save")}

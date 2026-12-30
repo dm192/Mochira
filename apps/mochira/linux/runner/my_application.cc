@@ -9,7 +9,9 @@
 
 struct _MyApplication {
   GtkApplication parent_instance;
-  char** dart_entrypoint_arguments;
+  FlMethodChannel* links;
+  gboolean ready;
+  gchar* pending;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -17,6 +19,11 @@ G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+  GtkWindow* active = gtk_application_get_active_window(GTK_APPLICATION(application));
+  if (active) {
+    gtk_window_present(active);
+    return;
+  }
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
@@ -51,7 +58,7 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_show(GTK_WIDGET(window));
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
-  fl_dart_project_set_dart_entrypoint_arguments(project, self->dart_entrypoint_arguments);
+
 
   FlView* view = fl_view_new(project);
   gtk_widget_show(GTK_WIDGET(view));
@@ -59,26 +66,38 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
+  // Dart subscribes after the first frame. Hold the cold-start URI until then.
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->links = fl_method_channel_new(fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "mochira/links", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->links,
+    [](FlMethodChannel*, FlMethodCall* call, gpointer data) {
+      auto app = MY_APPLICATION(data);
+      app->ready = TRUE;
+      g_autoptr(FlValue) value = app->pending ? fl_value_new_string(app->pending) : fl_value_new_null();
+      fl_method_call_respond_success(call, value, nullptr);
+      g_clear_pointer(&app->pending, g_free);
+    }, self, nullptr);
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
-// Implements GApplication::local_command_line.
-static gboolean my_application_local_command_line(GApplication* application, gchar*** arguments, int* exit_status) {
-  MyApplication* self = MY_APPLICATION(application);
-  // Strip out the first argument as it is the binary name.
-  self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
-
-  g_autoptr(GError) error = nullptr;
-  if (!g_application_register(application, nullptr, &error)) {
-     g_warning("Failed to register: %s", error->message);
-     *exit_status = 1;
-     return TRUE;
-  }
-
+// GApplication forwards subsequent launches to the session's existing window.
+static int command_line(GApplication* application, GApplicationCommandLine* cmd) {
+  auto self = MY_APPLICATION(application);
+  int count;
+  g_auto(GStrv) args = g_application_command_line_get_arguments(cmd, &count);
+  if (count > 2 || (count == 2 && strlen(args[1]) > 2048)) return 1;
   g_application_activate(application);
-  *exit_status = 0;
-
-  return TRUE;
+  if (count == 2) {
+    if (self->ready) {
+      g_autoptr(FlValue) value = fl_value_new_string(args[1]);
+      fl_method_channel_invoke_method(self->links, "open", value, nullptr, nullptr, nullptr);
+    } else {
+      g_free(self->pending);
+      self->pending = g_strdup(args[1]);
+    }
+  }
+  return 0;
 }
 
 // Implements GApplication::startup.
@@ -102,13 +121,14 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
-  g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_pointer(&self->pending, g_free);
+  g_clear_object(&self->links);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
 static void my_application_class_init(MyApplicationClass* klass) {
   G_APPLICATION_CLASS(klass)->activate = my_application_activate;
-  G_APPLICATION_CLASS(klass)->local_command_line = my_application_local_command_line;
+  G_APPLICATION_CLASS(klass)->command_line = command_line;
   G_APPLICATION_CLASS(klass)->startup = my_application_startup;
   G_APPLICATION_CLASS(klass)->shutdown = my_application_shutdown;
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
@@ -125,6 +145,6 @@ MyApplication* my_application_new() {
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID,
-                                     "flags", G_APPLICATION_NON_UNIQUE,
+                                     "flags", G_APPLICATION_HANDLES_COMMAND_LINE,
                                      nullptr));
 }

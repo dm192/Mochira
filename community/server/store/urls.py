@@ -11,6 +11,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from . import auth, tasks
+from .releases import client_releases
 from .models import Work, Version, Favorite, Audit
 
 
@@ -323,6 +324,7 @@ urlpatterns = [
 ]
 for route, view in [
     ("me", me),
+    ("client/releases", client_releases),
     ("works", works),
     ("works/<str:key>", detail),
     ("works/<str:key>/versions", versions),

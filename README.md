@@ -12,14 +12,14 @@ The experimental 0.2 desktop build imports versioned .mochira cursor packs, anim
 
 ## [Mochira desktop preview](apps/mochira/README.md)
 
-The Flutter app previews, installs and restores the bundled theme. Click feedback runs independently in a Windows or macOS user service, or through a matching Linux patch. Build on the target system with Flutter 3.32.8 and `python3 scripts/build.py desktop`. Preview packages are separate from release downloads.
+The Flutter app previews, installs and restores the bundled theme. Click feedback runs independently in a Windows or macOS user service, or through a matching Linux patch. Build on the target system with Flutter 3.32.8 and `python3 scripts/build.py desktop`. The community `/download` page lists published `Mochira-Client-` packages. Use **Install in Mochira** on a published version to preview it before importing. Applying a work is a separate action.
 
 ## Experimental features
 
 - **macOS menu bar app** · The original port was tested on Apple silicon with macOS 27.2. Automatic mode currently highlights clicks. Try experimental press, drag and release scaling by enabling the private-API theme and selecting Theme image. System caching can hide the effect. See the [build and recovery guide](docs/en/README.md#macos-13).
 - **Native X11 feedback** · The [Xorg installer](platforms/linux/compositors/xorg/README.md) changes login manager settings for all users. Test on a machine with text console access. The standalone Xcursor theme needs no server changes. XWayland uses Mutter or KWin.
 
-## Choose a [release download](https://github.com/dm192/Osu-Outline-Complete/releases)
+## Choose a [release download](https://github.com/dm192/Mochira/releases)
 
 | Platform | Files | What to expect |
 | --- | --- | --- |

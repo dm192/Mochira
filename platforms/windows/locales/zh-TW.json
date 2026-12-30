@@ -94,5 +94,18 @@
   "hotspot": "熱點",
   "localOnly": "可分開套用，套用會修改桌面設定。",
   "drafts": "草稿",
-  "submission": "投稿"
+  "submission": "投稿",
+  "trustStore": "信任此商店？",
+  "trustHint": "允許從此位址匿名下載作品以供預覽。可在設定中撤銷。",
+  "trustedStores": "信任的商店",
+  "libraryOnly": "僅匯入本機收藏庫，需另行套用。",
+  "chooseApply": "選擇套用項目",
+  "linkError": "無法完成要求",
+  "linkHint": "請檢查連結、網路、作品套件完整性及 Python 相依套件。",
+  "occupied": "本機已有內容不同的同名版本。",
+  "upgrade": "請更新 Mochira 再匯入。",
+  "registerLink": "註冊網頁連結",
+  "removeLink": "移除網頁連結註冊",
+  "linkOn": "已註冊網頁連結",
+  "linkOff": "已取消註冊"
 }

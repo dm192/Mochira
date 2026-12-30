@@ -1,6 +1,13 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
+
+namespace {
+bool ready = false;
+std::string pending;
+}  // namespace
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -25,6 +32,13 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  flutter::MethodChannel<> channel(flutter_controller_->engine()->messenger(),
+      "mochira/links", &flutter::StandardMethodCodec::GetInstance());
+  channel.SetMethodCallHandler([](const auto&, auto result) {
+    ready = true;
+    result->Success(flutter::EncodableValue(pending));
+    pending.clear();
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -62,6 +76,22 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   switch (message) {
+    case WM_COPYDATA: {
+      const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+      if (!data || data->dwData != 1 || !data->lpData || !data->cbData || data->cbData > 2048)
+        return FALSE;
+      std::string uri(static_cast<const char*>(data->lpData), data->cbData);
+      if (uri.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/?&=+%._~-") != std::string::npos)
+        return FALSE;
+      if (!ready) {
+        pending = uri;
+      } else {
+        flutter::MethodChannel<> channel(flutter_controller_->engine()->messenger(),
+            "mochira/links", &flutter::StandardMethodCodec::GetInstance());
+        channel.InvokeMethod("open", std::make_unique<flutter::EncodableValue>(uri));
+      }
+      return TRUE;
+    }
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;

@@ -6,11 +6,13 @@
 
 Compare the file digest with SHA256SUMS on the same Release. The 49 states include 48-frame wait and progress animations. A theme alone does not react to clicks.
 
-[GitHub Releases](https://github.com/dm192/Osu-Outline-Complete/releases) · `sha256sum <file>` · `Get-FileHash <file>`
+[GitHub Releases](https://github.com/dm192/Mochira/releases) · `sha256sum <file>` · `Get-FileHash <file>`
 
 ## [Mochira desktop preview](../../apps/mochira/README.md)
 
 Preview, install and apply the bundled theme. Restore your previous theme before removal. Start the service separately for click feedback. Closing the window leaves it running. On macOS start the service before theme installation. Stopping it restores the pointer. Linux needs a matching patched compositor for live feedback controls. Installation and rollback still use the scripts below.
+
+Get the desktop preview at `/download` on the community site. Pick a published version and select **Install in Mochira**. Verify the store origin on first use. The app downloads a temporary copy anonymously for preview. Confirm the import and apply separately from the library. Revoke trust in Settings. Register portable Windows and Linux copies in Settings and unregister before moving. If your browser blocks the app, download and import the `.mochira` file manually. Legacy tools do not handle these links.
 
 Flutter 3.32.8 · `python3 scripts/build.py desktop` · `dist/preview`
 

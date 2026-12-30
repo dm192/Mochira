@@ -7,6 +7,7 @@ import shutil
 import sys
 import tempfile
 from urllib.request import urlopen
+from urllib.parse import urlparse, parse_qs
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -62,8 +63,20 @@ def publish(browser, folder):
     url = SITE + "/works/" + key
     guest = visit()
     guest.goto(url)
+    binary = guest.locator(".info a[href$=download]")
+    revision = binary.get_attribute("href").split("/")[-2]
+    guest.goto(url + "?version=" + revision)
+    guest.get_by_role("button", name="Install in Mochira").click()
+    dialog = guest.get_by_role("dialog")
+    link = dialog.locator("input").input_value()
+    assert guest.url == url + "?version=" + revision
+    assert link.startswith("mochira://install?")
+    assert parse_qs(urlparse(link).query) == dict(store=[SITE], work=[key], version=[revision])
+    expect(guest.locator("iframe[title=Mochira]")).to_have_attribute("src", link)
+    expect(dialog.locator('a[href="/download"]')).to_be_visible()
+    guest.keyboard.press("Escape")
     with guest.expect_download() as download:
-        guest.locator(".info a.primary").click()
+        binary.click()
     assert download.value.path().read_bytes() == archive.read_bytes()
 
     author.goto(url)
@@ -74,7 +87,23 @@ def publish(browser, folder):
     decision(author, "Report", "Browser smoke test")
     staff.goto(url)
     decision(staff, "Remove", "End browser smoke test")
-    assert guest.request.get(SITE + guest.locator(".info a.primary").get_attribute("href")).status == 404
+    assert guest.request.get(SITE + binary.get_attribute("href")).status == 404
+    # Exercise an available client without publishing or downloading a real installer.
+    asset = dict(
+        platform="linux",
+        arch="amd64",
+        format="deb",
+        version="1.2.3",
+        size=1048576,
+        published="2026-01-01",
+        sha256="a" * 64,
+        url="https://github.com/dm192/Mochira/releases/download/v1.2.3/Mochira-Client-1.2.3-linux-amd64.deb",
+    )
+    guest.route("**/api/v1/client/releases", lambda r: r.fulfill(json=dict(items=[asset], stale=False)))
+    guest.goto(SITE + "/download")
+    guest.get_by_role("button", name="Linux", exact=True).click()
+    expect(guest.locator(".downloadHero a")).to_have_attribute("href", asset["url"])
+    expect(guest.locator(".package code")).to_have_text(asset["sha256"])
     assert not errors, errors
 
 

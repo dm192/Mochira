@@ -94,5 +94,18 @@
   "hotspot": "Hotspot",
   "localOnly": "Import first. Applying changes desktop settings.",
   "drafts": "Drafts",
-  "submission": "Submission"
+  "submission": "Submission",
+  "trustStore": "Trust this store?",
+  "trustHint": "Allow anonymous downloads for preview from this origin. Revoke access in Settings.",
+  "trustedStores": "Trusted stores",
+  "libraryOnly": "Importing only adds the work to your library. Apply it separately.",
+  "chooseApply": "Choose what to apply",
+  "linkError": "Could not complete the request",
+  "linkHint": "Check the link, network, package integrity and Python dependencies.",
+  "occupied": "This version has different content in your library.",
+  "upgrade": "Update Mochira to import this package.",
+  "registerLink": "Register web links",
+  "removeLink": "Unregister web links",
+  "linkOn": "Links registered",
+  "linkOff": "Links unregistered"
 }
