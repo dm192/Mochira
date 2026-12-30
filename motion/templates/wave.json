@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "name": "Wave",
+  "layers": [
+    {
+      "type": "ripple",
+      "trigger": "press",
+      "duration": 420,
+      "radius": 76,
+      "width": 3
+    }
+  ]
+}

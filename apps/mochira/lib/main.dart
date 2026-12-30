@@ -1,3 +1,4 @@
+import 'animation_service.dart';
 import 'community.dart';
 import 'links.dart';
 import 'marketplace.dart' show pack;
@@ -68,6 +69,8 @@ class Mochira extends ConsumerStatefulWidget {
 
 class _MochiraState extends ConsumerState<Mochira> {
   late final api = ref.read(platformProvider);
+  late final AnimationService animations = DesktopAnimationService(api);
+  ServiceStatus? feedbackStatus;
   late final prefs = widget.prefs;
   static const channel = MethodChannel('mochira/links');
   final nav = GlobalKey<NavigatorState>();
@@ -266,10 +269,12 @@ class _MochiraState extends ConsumerState<Mochira> {
     final request = ++revision;
     reading = true;
     try {
-      final result = await api.getStatus();
+      final status = await animations.getStatus();
+      final result = status.raw;
       if (mounted && request == revision) {
         setState(() {
-          state = result;
+          feedbackStatus = status;
+          state = {...result, if (!Platform.isMacOS) "enabled": status.enabled};
         });
       }
     } catch (e) {
@@ -673,6 +678,7 @@ class _MochiraState extends ConsumerState<Mochira> {
           page,
           t,
           (widget.catalog["roles"] as Values).keys.toList(),
+          animations: animations,
           initialPath: page == 7 ? imported : null,
           key: ValueKey((page, libraryRevision)),
         ),
@@ -701,7 +707,7 @@ class _MochiraState extends ConsumerState<Mochira> {
     final effect = toggle(
       'feedback',
       'enabled',
-      canChange ? api.setFeedbackEnabled : null,
+      canChange ? animations.setEnabled : null,
     );
     final preview = CursorPreview(
       role: role,
@@ -778,7 +784,7 @@ class _MochiraState extends ConsumerState<Mochira> {
             if (!running)
               Align(
                 alignment: Alignment.centerLeft,
-                child: action('run', api.startService),
+                child: action('run', animations.start),
               ),
           ])
         else
@@ -824,6 +830,45 @@ class _MochiraState extends ConsumerState<Mochira> {
         panel([
           effect,
           if (!running) Text(t('requiresService')),
+          if (!Platform.isMacOS && feedbackStatus != null) ...[
+            pair('backend', Text(feedbackStatus!.capabilities.backend)),
+            pair(
+              'animationActive',
+              badge(
+                feedbackStatus!.effective ? 'running' : 'animationOff',
+                feedbackStatus!.effective,
+              ),
+            ),
+            Text(feedbackStatus!.capabilities.formats.join(' · ')),
+            Text(
+              t(
+                feedbackStatus!.capabilities.layers
+                    ? 'overlayLayers'
+                    : 'linuxLayers',
+              ),
+            ),
+            if (feedbackStatus!.profile != null) ...[
+              Text(File(feedbackStatus!.profile!.path).uri.pathSegments.last),
+              Wrap(
+                children: [
+                  action(
+                    'restore',
+                    running
+                        ? () => confirm('restore', animations.resetProfile)
+                        : null,
+                  ),
+                  action('library', () async {
+                    setState(() {
+                      page = 7;
+                      imported = feedbackStatus!.profile!.path;
+                      libraryRevision++;
+                    });
+                  }),
+                ],
+              ),
+            ],
+            if (!running) action('run', animations.start),
+          ],
           if (Platform.isLinux && !canChange) ...[
             Text(t('patchHint')),
             guide(),
@@ -882,9 +927,10 @@ class _MochiraState extends ConsumerState<Mochira> {
     if (page == 3) {
       Future<void> stop(bool restart) async {
         Future<void> work() async {
-          await api.stopService();
           if (restart) {
-            await api.startService();
+            await animations.restart();
+          } else {
+            await animations.stop();
           }
         }
 
@@ -901,12 +947,12 @@ class _MochiraState extends ConsumerState<Mochira> {
           Wrap(
             spacing: 10,
             children: [
-              action('run', running ? null : api.startService, primary: true),
+              action('run', running ? null : animations.start, primary: true),
               action('stop', running ? () => stop(false) : null),
               action('restart', running ? () => stop(true) : null),
             ],
           ),
-          toggle('start', 'auto', available ? api.setAutoStart : null),
+          toggle('start', 'auto', available ? animations.setAutoStart : null),
           if (Platform.isMacOS) Text(t('macStop')),
           if (state['controlError'] != null) Text(state['controlError']),
         ]),

@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "name": "Tail",
+  "layers": [
+    {
+      "type": "trail",
+      "trigger": "drag",
+      "duration": 1200,
+      "length": 16
+    }
+  ]
+}

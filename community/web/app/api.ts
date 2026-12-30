@@ -1,5 +1,6 @@
 export type Role = { image?: string; frames?: string[]; period?: number };
 export type Manifest = {
+  motion?: string;
   id: string;
   name: string;
   names?: Record<string, string>;
@@ -25,6 +26,11 @@ type Frame = {
   frame: number;
 };
 type Effect = {
+  trigger?: string;
+  delay?: number;
+  duration?: number;
+  samples?: Frame[];
+  buttons?: string[];
   type: string;
   color?: string;
   seed?: number;
@@ -39,7 +45,13 @@ export type Preview = {
   images: Record<string, string>;
   license: string;
   credits: string;
-  motion: { effects?: Effect[]; color?: string; buttons?: string[] };
+  motion: {
+    version?: number;
+    cursorIndex?: number;
+    effects?: Effect[];
+    color?: string;
+    buttons?: string[];
+  };
   timeline: Record<string, Record<string, { duration: number; loop: number; frames: Frame[] }>>;
 };
 export type Item = {

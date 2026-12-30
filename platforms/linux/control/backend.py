@@ -87,7 +87,9 @@ def status(bus):
     enabled = live(bus)
     installed = {'kwin': '/usr/lib/mochira-kwin/kwin_wayland',
                  'mutter': '/usr/lib/mochira', 'xorg': XHELPER}.get(backend)
-    return dict(protocol=1, backend=backend, running=True, compatible=compatible(),
+    return dict(protocol=1, serviceVersion=2, backend=backend, running=True, compatible=compatible(),
+                effective=bool(enabled), preferred=bool(enabled) or resume.exists(),
+                profile="MOT1" if profile.is_file() else "classic",
                 installedPatch=bool(installed and Path(installed).exists()),
                 loaded=enabled is not None, enabled=bool(enabled))
 
@@ -128,6 +130,34 @@ MOTION_XML = f"""<node><interface name="{MOTION}">
 <method name="ResetProfile"/>
 </interface></node>"""
 profile = flag.parent / 'profile.bin'
+# Keep a per-backend intent separate from the compositor's effective off flag.
+# A stopped controller must not accidentally undo an explicit user disable.
+resume = CONFIG / 'mochira' / ('resume-' + backend)
+
+
+def suspend(bus):
+    if live(bus) is not True:
+        return
+    resume.parent.mkdir(parents=True, exist_ok=True)
+    resume.touch(mode=0o600)
+    try:
+        change(bus, False)
+    except Exception:
+        resume.unlink(missing_ok=True)
+        raise
+
+
+def restore(bus):
+    if not resume.exists():
+        return False
+    if live(bus) is None or not compatible():
+        return True  # The compositor may start after the login service.
+    try:
+        change(bus, True)
+        resume.unlink(missing_ok=True)
+    except (OSError, ValueError, sp.SubprocessError, GLib.Error):
+        return True
+    return False
 
 
 def get_profile():

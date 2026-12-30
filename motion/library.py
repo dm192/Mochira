@@ -224,15 +224,13 @@ def mac_cursor(m, files, active):
 
 def apply(part, path, active):
     if path:
-        m, files, _, data, _ = read(Path(path))
+        m, files, doc, data, timeline = read(Path(path))
         if part not in m:
             raise ValueError("Missing " + part)
     else:
         m, files, data = None, {}, b""
     if part == "cursor":
-        {"win32": windows_cursor, "darwin": mac_cursor}.get(sys.platform, linux_cursor)(
-            m, files, active
-        )
+        {"win32": windows_cursor, "darwin": mac_cursor}.get(sys.platform, linux_cursor)(m, files, active)
     elif sys.platform.startswith("linux"):
         subprocess.run(
             [SERVICE / "mochiractl", "set-profile" if data else "reset-profile"],
@@ -241,6 +239,26 @@ def apply(part, path, active):
             stdout=subprocess.PIPE,
             timeout=6,
         )
+    elif sys.platform == "win32":
+        from pack import native_windows
+
+        profile = CONFIG / "profile.bin"
+        old = profile.read_bytes() if profile.exists() else None
+        if data:
+            atomic(profile, native_windows(data, timeline, doc, files))
+        else:
+            profile.unlink(missing_ok=True)
+        try:
+            subprocess.run(
+                [SERVICE / "MochiraCtl.exe", "reload"], check=True, timeout=6, stdout=subprocess.PIPE
+            )
+        except Exception:
+            if old is None:
+                profile.unlink(missing_ok=True)
+            else:
+                atomic(profile, old)
+            subprocess.run([SERVICE / "MochiraCtl.exe", "reload"], timeout=6, stdout=subprocess.PIPE)
+            raise
     elif data:
         atomic(CONFIG / "profile.bin", data)
     else:

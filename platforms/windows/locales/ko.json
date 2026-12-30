@@ -89,7 +89,7 @@
   "addFrame": "프레임 추가",
   "texture": "텍스처",
   "template": "템플릿",
-  "trialHint": "실험적 · 추가 효과는 미리보기에서만 지원됩니다. 플랫폼마다 다릅니다.",
+  "trialHint": "실험 기능 · 효과는 렌더러에 따라 다릅니다.",
   "offline": "오프라인",
   "hotspot": "핫스폿",
   "localOnly": "적용하면 데스크톱 설정이 바뀝니다.",
@@ -107,5 +107,10 @@
   "registerLink": "링크 등록",
   "removeLink": "링크 등록 해제",
   "linkOn": "등록됨",
-  "linkOff": "등록 해제됨"
+  "linkOff": "등록 해제됨",
+  "backend": "렌더러",
+  "layers": "Motion v2 · 레이어",
+  "delay": "지연 (ms)",
+  "overlayLayers": "Windows · 다중 레이어 강조, 시스템 커서 유지",
+  "linuxLayers": "Linux · 크기와 색상만 지원"
 }

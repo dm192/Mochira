@@ -38,7 +38,7 @@ def publish(browser, folder):
         return page
 
     project = folder / "source"
-    pack.init(project, "comet")
+    pack.init(project, "bloom")
     manifest = project / "manifest.json"
     key = "demo.ui-" + secrets.token_hex(5)
     manifest.write_text(json.dumps(dict(json.loads(manifest.read_bytes()), id=key, name=key)))
@@ -63,6 +63,14 @@ def publish(browser, folder):
     url = SITE + "/works/" + key
     guest = visit()
     guest.goto(url)
+    expect(guest.get_by_text("Motion v2", exact=True)).to_be_visible()
+    canvas = guest.locator(".detail canvas")
+    canvas.focus()
+    initial = canvas.evaluate("c=>c.toDataURL()")
+    guest.keyboard.down("Space")
+    guest.wait_for_timeout(150)
+    assert initial != canvas.evaluate("c=>c.toDataURL()")
+    guest.keyboard.up("Space")
     binary = guest.locator(".info a[href$=download]")
     revision = binary.get_attribute("href").split("/")[-2]
     guest.goto(url + "?version=" + revision)

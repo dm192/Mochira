@@ -125,6 +125,19 @@ def exercise(home):
         assert request(ctl, 'status')['enabled']
         request(ctl, 'stop')
         assert process.wait(timeout=2) == 0
+        assert flag.exists() and marker.read_text() == '0'
+        assert request(ctl,'status')['preferred']
+        process = sp.Popen([service / 'mochirad'])
+        for _ in range(35):
+            status = request(ctl, 'status')
+            if status['running'] and status['effective']:
+                break
+            time.sleep(.05)
+        assert status['serviceVersion']==2 and status['effective']
+        request(ctl, 'disable')
+        request(ctl, 'stop')
+        assert process.wait(timeout=2)==0
+        assert not request(ctl, 'status')['preferred']
     finally:
         done.set()
         if process.poll() is None:

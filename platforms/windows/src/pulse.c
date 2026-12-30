@@ -9,11 +9,14 @@
 
 #include "feedback.h"
 
-enum { TRAY = WM_APP + 1 };
-static NOTIFYICONDATAW tray;
+
 static HDC canvas;
 static uint32_t *pixels;
+#ifndef MOCHIRA_SERVICE
+enum { TRAY = WM_APP + 1 };
+static NOTIFYICONDATAW tray;
 #include "tray.h"
+#endif
 
 // GetIconInfo returns private GDI bitmaps, but the cursor handle stays borrowed.
 static BOOL read_shape(HCURSOR cursor, Shape *s) {
@@ -65,18 +68,17 @@ done:
     return ok;
 }
 
+#ifdef MOCHIRA_SERVICE
+#include "runner.h"
+#define CANVAS_SIZE SURFACE
+#else
+#define CANVAS_SIZE SIDE
 static void tick(HWND hwnd) {
     static Pulse pulse;
     static Shape shape;
     static HCURSOR cached;
     static double refreshed;
     static BOOL settled;
-#ifdef MOCHIRA_SERVICE
-    if (!feedbackEnabled) {
-        pulse = (Pulse){0};
-        goto hide;
-    }
-#endif
     // Sample only the high bit for current button state. A short tap can
     // fall between ticks, so animation counts cannot measure delivered clicks.
     int buttons = (GetAsyncKeyState(VK_LBUTTON) & 0x8000 ? 1 : 0) |
@@ -90,30 +92,6 @@ static void tick(HWND hwnd) {
         !(info.flags & CURSOR_SHOWING) || (info.flags & CURSOR_SUPPRESSED) || !info.hCursor)
         goto hide;
 
-#ifdef MOCHIRA_SERVICE
-    static Motion script;
-    static int custom;
-    // Snapshot a validated profile for one gesture, including its release.
-    if (buttons && !pulse.buttons) {
-        WCHAR path[MAX_PATH];
-        DWORD n = GetEnvironmentVariableW(L"APPDATA", path, MAX_PATH);
-        custom = 0;
-        if (n && n < MAX_PATH - 24) {
-            wcscat(path, L"\\mochira\\profile.bin");
-            FILE *file = _wfopen(path, L"rb");
-            if (file) {
-                unsigned char data[3953];
-                custom = loadMotion(&script, data, fread(data, 1, sizeof(data), file));
-                fclose(file);
-            }
-        }
-    }
-    if (custom) {
-        settled = FALSE;
-        if (!scripted(&script, &pulse, buttons, now, info.ptScreenPos.x, info.ptScreenPos.y))
-            goto hide;
-    } else
-#endif
     if (!advance(&pulse, buttons, now)) goto hide;
 
     // Refresh even when stationary: a handle can be reused or change at a DPI boundary.
@@ -135,15 +113,6 @@ static void tick(HWND hwnd) {
     POINT origin = {0, 0};
     BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     render(&shape, &pulse, pixels);
-#ifdef MOCHIRA_SERVICE
-    if (custom) {
-        for (int i = 0; i < SIDE * SIDE; ++i) {
-            uint32_t a = pixels[i] >> 24;
-            pixels[i] = (a << 24) | ((a * (script.rgb >> 16) / 255) << 16)
-                | ((a * ((script.rgb >> 8) & 255) / 255) << 8) | (a * (script.rgb & 255) / 255);
-        }
-    }
-#endif
     if (!UpdateLayeredWindow(hwnd, NULL, &dst, &size, canvas, &origin, 0, &blend, ULW_ALPHA))
         goto hide;
     if (!IsWindowVisible(hwnd)) ShowWindow(hwnd, SW_SHOWNOACTIVATE);
@@ -165,6 +134,7 @@ static LRESULT CALLBACK handler(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
     return DefWindowProcW(hwnd, msg, w, l);
 }
 
+#endif
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev, LPSTR cmd, int show) {
     (void)prev; (void)cmd; (void)show;
     HANDLE mutex = CreateMutexW(NULL, FALSE, L"Local\\OsuOutlinePulse");
@@ -176,14 +146,24 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev, LPSTR cmd, int show) {
     // owner so the pointer overlay never needs focus or mouse input.
     HWND hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT |
                                 WS_EX_TOPMOST | WS_EX_TOOLWINDOW, cls.lpszClassName,
-                                L"Mochira", WS_POPUP, 0, 0, SIDE, SIDE,
+                                L"Mochira", WS_POPUP, 0, 0, CANVAS_SIZE, CANVAS_SIZE,
                                 NULL, NULL, instance, NULL);
-    BITMAPINFO bitmap = {.bmiHeader = {.biSize = sizeof(BITMAPINFOHEADER), .biWidth = SIDE,
-        .biHeight = -SIDE, .biPlanes = 1, .biBitCount = 32, .biCompression = BI_RGB}};
+    BITMAPINFO bitmap = {.bmiHeader = {.biSize = sizeof(BITMAPINFOHEADER), .biWidth = CANVAS_SIZE,
+        .biHeight = -CANVAS_SIZE, .biPlanes = 1, .biBitCount = 32, .biCompression = BI_RGB}};
     canvas = CreateCompatibleDC(NULL);
     HBITMAP dib = CreateDIBSection(canvas, &bitmap, DIB_RGB_COLORS, (void **)&pixels, NULL, 0);
     if (!hwnd || !canvas || !dib) return 1;
     HGDIOBJ old = SelectObject(canvas, dib);
+#ifdef MOCHIRA_SERVICE
+    if (!createChannel()) return 1;
+    reload(hwnd);
+    RAWINPUTDEVICE mouse={1,2,RIDEV_INPUTSINK,hwnd};
+    polling=!RegisterRawInputDevices(&mouse,1,sizeof mouse);
+    if (polling && !SetTimer(hwnd,1,16,NULL)) return 1;
+    HANDLE worker = CreateThread(NULL,0,serve,hwnd,0,NULL);
+    if (!worker) return 1;
+    CloseHandle(worker);
+#else
     overlay = hwnd;
     cls.lpszClassName = L"MochiraTray";
     cls.lpfnWndProc = owner;
@@ -204,11 +184,6 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev, LPSTR cmd, int show) {
     tray.hIcon = LoadImageW(instance,MAKEINTRESOURCEW(2),IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED);
     lstrcpyW(tray.szTip, L"Mochira " VERSION);
     if (!SetTimer(hwnd, 1, 10, NULL) || !Shell_NotifyIconW(NIM_ADD, &tray)) return 1;
-#ifdef MOCHIRA_SERVICE
-    if (!createChannel()) return 1;
-    HANDLE worker = CreateThread(NULL, 0, serve, control, 0, NULL);
-    if (!worker) return 1;
-    CloseHandle(worker);
 #endif
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) DispatchMessageW(&msg);

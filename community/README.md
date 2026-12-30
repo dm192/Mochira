@@ -71,3 +71,7 @@ The public `/download` page uses `GET /api/v1/client/releases`. The API reads th
 The desktop workflow runs on stable release publication or manual dispatch against a published tag. Manual builds default to artifacts only. Enable upload to attach the inspected packages and CLIENT-SHA256SUMS to the matching release. Set the GitHub repository variable MOCHIRA_STORE to the HTTPS origin for the built-in store. Without it the development store defaults to localhost. Web installation works independently using the [desktop link protocol](../apps/mochira/README.md#web-installation). Older release assets cannot handle install links.
 
 For a local smoke test, select a published version in a desktop browser and choose Install in Mochira. Check the trust prompt, cancel the preview, reopen the same link with the app running and confirm import. Check that the library contains the selected version and the active settings have not changed. Revoke trust and verify the next launch asks again.
+
+### Motion v2 (experimental)
+
+The validator and website consume the same compiled layer samples as Studio. Deploy the API, worker and website together. Upload the source .mochira archive, including sprite images. The detail page identifies Motion v2 and previews its layers. Windows requires the 0.3.0 desktop service for these overlays. Linux applies the compatible cursor scale and tint track. See the [creator guide](../motion/README.md) for limits and example packages.

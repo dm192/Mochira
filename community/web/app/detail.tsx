@@ -83,6 +83,12 @@ export function Details({
           <small>v{x.version}</small>
         </div>
         <h1>{title(x, lang)}</h1>
+        {manifest.motion && (
+          <div className="row wrap">
+            <span className="pill">Motion v{preview?.motion.version ?? 1}</span>
+            {preview?.motion.version === 2 && <small>{t("layersSupport")}</small>}
+          </div>
+        )}
         <a className="by" href={"/authors/" + x.owner}>
           @{x.author}
         </a>
@@ -205,7 +211,13 @@ export function Details({
         <details>
           <summary>{t("tech")}</summary>
           <small>SHA-256 · {x.sha256}</small>
-          <pre>{JSON.stringify({ manifest, motion: preview?.motion }, null, 2)}</pre>
+          <pre>
+            {JSON.stringify(
+              { manifest, motion: preview?.motion },
+              (key, value) => (key === "samples" ? undefined : value),
+              2,
+            )}
+          </pre>
         </details>
       </div>
     </div>

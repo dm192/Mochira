@@ -14,11 +14,11 @@ import sys
 import tempfile
 import zipfile
 from PIL import Image
-from compiler import ROOT, compile_motion, validate
+from compiler import ROOT, compile_prepared, prepare, windows_profile, validate
 
 MIB = 1024 * 1024
 ROLES = json.loads((ROOT / "roles.json").read_text())["roles"]
-VERSION = (0, 2, 0)
+VERSION = (0, 3, 0)
 
 
 def load(data):
@@ -153,7 +153,13 @@ def read(file):
     if "motion" in m:
         require(m["motion"], "motions")
         doc = load(files[m["motion"]])
-    profile, timeline = compile_motion(doc if "motion" in m else dict(version=1, states={}))
+    if "motion" in m:
+        doc = prepare(doc)
+        if "cursorIndex" in doc:
+            if tuple(map(int, m.get("minimumAppVersion", "0.0.0").split("."))) < (0, 3, 0):
+                raise ValueError("Motion v2 requires minimumAppVersion >= 0.3.0")
+            doc["version"] = 2
+    profile, timeline = compile_prepared(doc if "motion" in m else dict(version=1, states={}))
     for fx in doc.get("effects", []):
         if fx["type"] == "sprite" and not fx.get("textures"):
             raise ValueError("Sprite requires textures")
@@ -198,7 +204,7 @@ def init(folder, template):
         type="motion",
         motion="motions/default.json",
         license="All rights reserved",
-        minimumAppVersion="0.2.0",
+        minimumAppVersion="0.3.0" if doc["version"] == 2 else "0.2.0",
     )
     for path, value in [("manifest.json", m), (m["motion"], doc)]:
         (folder / path).write_text(json.dumps(value, indent=2) + "\n")
@@ -279,6 +285,15 @@ def edit_project(archive, destination):
     return m
 
 
+def native_windows(data, timeline, doc, files):
+    def texture(name):
+        if name not in files:
+            raise ValueError("Compile sprite layers from a validated .mochira package")
+        return picture(files[name]).resize((64, 64), Image.Resampling.LANCZOS).tobytes()
+
+    return windows_profile(data, timeline, doc, texture)
+
+
 def main():
     cli = argparse.ArgumentParser(prog="mochira-pack")
     cli.add_argument(
@@ -306,8 +321,22 @@ def main():
     cli.add_argument(
         "--template",
         default="classic",
-        choices=["classic", "empty", "sparkle", "ripple", "comet", "minimal"],
+        choices=[
+            "classic",
+            "empty",
+            "sparkle",
+            "ripple",
+            "comet",
+            "minimal",
+            "wave",
+            "tail",
+            "bloom",
+            "burst",
+            "bounce",
+            "shrink",
+        ],
     )
+    cli.add_argument("--target", choices=["mot1", "mot2"], default="mot1")
     cli.add_argument("--sha256")
     cli.add_argument("--part", choices=["motion", "cursor", "bundle"], default="bundle")
     args = cli.parse_args()
@@ -320,7 +349,14 @@ def main():
     if op == "build":
         return build(file, args.output or file.with_suffix(".mochira"))
     if op == "compile":
-        data, timeline = compile_motion(load(file.read_bytes()))
+        if file.suffix == ".mochira":
+            _, files, doc, data, timeline = read(file)
+        else:
+            files = {}
+            doc = prepare(load(file.read_bytes()))
+            data, timeline = compile_prepared(doc)
+        if args.target == "mot2":
+            data = native_windows(data, timeline, doc, files)
         if args.output:
             args.output.write_bytes(data)
         return timeline

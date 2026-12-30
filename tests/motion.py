@@ -34,6 +34,57 @@ class Motion(unittest.TestCase):
             pack.edit_project(self.file, draft)
         self.assertEqual(pack.build(draft, self.folder / "copy.mochira"), pack.read(self.file)[0])
 
+    def test_layers(self):
+        from compiler import prepare
+
+        project = self.folder / "layers"
+        pack.init(project, "bloom")
+        source = project / "motions/default.json"
+        doc = pack.load(source.read_bytes())
+        layer = doc["layers"][0]
+        layer.update(delay=80, tracks={"opacity": [{"time": 210, "value": 0.5}]})
+        self.assertEqual(prepare(doc)["effects"][0]["samples"][32]["opacity"], 0.5)
+        (project / "textures").mkdir()
+        Image.new("RGBA", (8, 8), (12, 24, 72, 140)).save(project / "textures/s.png")
+        doc["layers"].append(dict(type="sprite", textures=["textures/s.png"]))
+        source.write_text(json.dumps(doc))
+        archive = self.folder / "layers.mochira"
+        pack.build(project, archive)
+        m, files, prepared, base, timeline = pack.read(archive)
+        self.assertEqual(m["minimumAppVersion"], "0.3.0")
+        self.assertEqual(base, compile_motion(doc)[0])
+        self.assertEqual(base, pack.read(self.file)[3])
+        self.assertEqual(prepared["cursorIndex"], 1)
+        self.assertEqual(pack.preview(archive)["motion"]["version"], 2)
+        native = pack.native_windows(base, timeline, prepared, files)
+        self.assertTrue(native.startswith(b"MOT2" + base))
+        exe = self.folder / "layers-test"
+        subprocess.run(["cc", ROOT / "tests/layers.c", "-o", exe, "-lm"], check=True)
+        subprocess.run([exe], input=native, check=True)
+        before = source.read_bytes()
+        pack.edit_project(archive, self.folder / "import")
+        self.assertEqual((self.folder / "import/motions/default.json").read_bytes(), before)
+
+    def test_layer_constraints(self):
+        base = dict(version=2, layers=[dict(type="particles", count=180)])
+        for layer in [
+            dict(type="particles", count=80),
+            dict(type="script"),
+            dict(type="sprite", textures=["t"] * 33),
+            dict(type="trail", duration=0),
+            dict(type="ripple", duration=10, tracks={"opacity": [dict(time=11, value=1)]}),
+        ]:
+            with self.assertRaises(ValueError):
+                compile_motion(dict(base, layers=base["layers"] + [layer]))
+        with self.assertRaises(ValueError):
+            compile_motion(dict(version=2, layers=[dict(type="cursor", states={})] * 2))
+        with self.assertRaises(ValueError):
+            compile_motion(dict(version=2, layers=[dict(type="ripple")] * 9))
+        self.assertEqual(
+            compile_motion(dict(version=2, layers=[dict(type="particles", hidden=True)]))[0],
+            compile_motion(dict(version=1, states={}))[0],
+        )
+
     def test_profiles(self):
         for path in (ROOT / "motion/templates").glob("*.json"):
             profile, timeline = compile_motion(pack.load(path.read_bytes()))
@@ -93,9 +144,7 @@ int main(void) {
             {"version": 1, "states": {}, "eval": "alert()"},
             {
                 "version": 1,
-                "states": {
-                    "press": {"duration": 10, "tracks": {"scale": [{"time": 11, "value": 0.7}]}}
-                },
+                "states": {"press": {"duration": 10, "tracks": {"scale": [{"time": 11, "value": 0.7}]}}},
             },
             {"version": 1, "states": {}, "effects": [{"type": "particles", "count": 170}] * 2},
         ]:

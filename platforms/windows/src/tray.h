@@ -2,14 +2,10 @@
 #include <strsafe.h>
 #include "text.h"
 
-#ifndef MOCHIRA_SERVICE
 static const wchar_t *langs[] = {L"English",L"简体中文",L"繁體中文",L"日本語",L"한국어"};
 static const wchar_t *tags[] = {L"en",L"zh-CN",L"zh-TW",L"ja",L"ko"};
-#endif
 static const wchar_t settings[] = L"Software\\Mochira";
-#ifndef MOCHIRA_SERVICE
 static const wchar_t runKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-#endif
 static int lang;
 static DWORD choice;
 static UINT taskbar;
@@ -18,18 +14,6 @@ static HWND overlay;
 static BOOL inDialog;
 #define T(k) text[lang][TXT_##k]
 
-#ifdef MOCHIRA_SERVICE
-#include "service.h"
-static void openDesktop(HWND hwnd) {
-    wchar_t path[MAX_PATH];
-    StringCchCopyW(path, MAX_PATH, exe);
-    wchar_t *end = wcsrchr(path, L'\\');
-    if (!end) return;
-    end[1] = 0;
-    if (SUCCEEDED(StringCchCatW(path, MAX_PATH, L"Mochira.exe")))
-        ShellExecuteW(hwnd, L"open", path, NULL, NULL, SW_SHOW);
-}
-#endif
 
 // Zero follows the Windows UI language. Explicit choices are one-based
 // in the registry so switching back to automatic needs no extra flag.
@@ -50,7 +34,6 @@ static void language(void) {
     }
 }
 
-#ifndef MOCHIRA_SERVICE
 static BOOL starts(void) {
     wchar_t value[MAX_PATH+4];
     DWORD bytes = sizeof(value);
@@ -139,23 +122,6 @@ static void menu(HWND hwnd) {
     else if (selected == EXIT_APP) DestroyWindow(hwnd);
 }
 
-#else
-static void menu(HWND hwnd) {
-    HMENU popup = CreatePopupMenu();
-    AppendMenuW(popup, MF_STRING, 1, T(settings));
-    AppendMenuW(popup, feedbackEnabled ? MF_CHECKED : MF_STRING, 2, T(feedback));
-    AppendMenuW(popup, MF_STRING, 3, T(quit));
-    POINT pt;
-    GetCursorPos(&pt);
-    SetForegroundWindow(hwnd);
-    int selected = TrackPopupMenu(popup, TPM_RIGHTBUTTON|TPM_RETURNCMD, pt.x, pt.y, 0, hwnd, NULL);
-    DestroyMenu(popup);
-    if (selected == 1) openDesktop(hwnd);
-    if (selected == 2) enableFeedback(!feedbackEnabled);
-    if (selected == 3) DestroyWindow(hwnd);
-}
-#define about openDesktop
-#endif
 
 static LRESULT CALLBACK owner(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
     // Explorer drops icons on restart. Its notification can arrive before

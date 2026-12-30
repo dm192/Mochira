@@ -113,6 +113,7 @@ class _StudioState extends State<Studio> {
   }
 
   Future<void> open(Directory dir) async {
+    index = 0;
     project = dir;
     selected = 0;
     undo.clear();
@@ -191,7 +192,10 @@ class _StudioState extends State<Studio> {
   void restore(String text, {bool remember = true}) {
     final data = jsonDecode(text);
     final m = data['manifest'] as Values, d = data['motion'] as Values;
-    if (d['states'] is! Values || m['type'] is! String) {
+    if ((d['version'] == 2
+            ? d['layers'] is! List || d['layers'].isEmpty
+            : d['states'] is! Values) ||
+        m['type'] is! String) {
       throw const FormatException('manifest / motion');
     }
     edit(() {
@@ -201,16 +205,218 @@ class _StudioState extends State<Studio> {
     }, remember: remember);
   }
 
+  int index = 0;
+  String target = 'full';
+  bool get layered => doc['version'] == 2;
+  List get layers => doc['layers'] ?? [];
+  Values get current =>
+      layered ? layers[index.clamp(0, layers.length - 1)] : doc;
+  bool get effect => layered && current['type'] != 'cursor';
+
+  Widget editor() {
+    if (!layered) {
+      return Column(
+        children: [
+          OutlinedButton(
+            onPressed: () => edit(() {
+              final old = doc;
+              doc = {
+                'version': 2,
+                for (final k in ['name', 'buttons', 'color'])
+                  if (old.containsKey(k)) k: old[k],
+                'layers': [
+                  ...(old['effects'] ?? []),
+                  <String, dynamic>{
+                    'type': 'cursor',
+                    'states': old['states'],
+                    if (old.containsKey('branches'))
+                      'branches': old['branches'],
+                  },
+                ],
+              };
+              manifest['minimumAppVersion'] = '0.3.0';
+              index = 0;
+            }),
+            child: Text(t('layers')),
+          ),
+          timeline(),
+        ],
+      );
+    }
+    index = index.clamp(0, layers.length - 1);
+    final locked = current['locked'] == true;
+    void shift(int offset) => edit(() {
+      final value = layers.removeAt(index);
+      index += offset;
+      layers.insert(index, value);
+    });
+    final fxCount = layers.where((e) => e['type'] != 'cursor').length;
+    final particles = layers
+        .where((e) => e['type'] == 'particles')
+        .fold<int>(0, (n, e) => n + (e['count'] as int? ?? 24));
+    final trail = layers
+        .where((e) => e['type'] == 'trail')
+        .fold<int>(0, (n, e) => n + (e['length'] as int? ?? 16));
+    return Column(
+      children: [
+        Text(
+          "${t('layers')} · $fxCount/8 · particles $particles/256 · trail $trail/128",
+        ),
+        Wrap(
+          spacing: 5,
+          children: [
+            for (final (i, item) in layers.indexed)
+              ChoiceChip(
+                label: Text("${i + 1} · ${item['name'] ?? item['type']}"),
+                selected: index == i,
+                onSelected: (_) => setState(() {
+                  index = i;
+                  selected = 0;
+                }),
+              ),
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.add),
+              itemBuilder: (_) => [
+                if (fxCount < 8)
+                  for (final key in ['ripple', 'particles', 'trail'])
+                    PopupMenuItem(value: key, child: Text(key)),
+                if (!layers.any((l) => l['type'] == 'cursor'))
+                  const PopupMenuItem(value: 'cursor', child: Text('cursor')),
+              ],
+              onSelected: (key) => edit(() {
+                index = layers.length;
+                layers.add(<String, dynamic>{
+                  'type': key,
+                  if (key == 'cursor') 'states': <String, dynamic>{},
+                });
+              }),
+            ),
+          ],
+        ),
+        Wrap(
+          children: [
+            IconButton(
+              icon: Icon(locked ? Icons.lock : Icons.lock_open),
+              onPressed: () => edit(() => current['locked'] = !locked),
+            ),
+            IconButton(
+              icon: Icon(
+                current['hidden'] == true
+                    ? Icons.visibility_off
+                    : Icons.visibility,
+              ),
+              onPressed: locked
+                  ? null
+                  : () => edit(
+                      () => current['hidden'] = current['hidden'] != true,
+                    ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: locked || index == 0 ? null : () => shift(-1),
+            ),
+            IconButton(
+              icon: const Icon(Icons.arrow_forward),
+              onPressed: locked || index == layers.length - 1
+                  ? null
+                  : () => shift(1),
+            ),
+            IconButton(
+              icon: const Icon(Icons.copy),
+              onPressed: locked || !effect || fxCount >= 8
+                  ? null
+                  : () => edit(() {
+                      layers.insert(index + 1, jsonDecode(jsonEncode(current)));
+                      index++;
+                    }),
+            ),
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: locked || layers.length == 1
+                  ? null
+                  : () => edit(() {
+                      layers.removeAt(index);
+                      index = 0;
+                    }),
+            ),
+          ],
+        ),
+        if (!locked) ...[
+          if (effect) ...[
+            menu(
+              current['trigger'] ??
+                  (current['type'] == 'trail' ? 'drag' : 'press'),
+              ['press', 'hold', 'drag', 'release', 'idle', 'cancel'],
+              (v) => edit(() => current['trigger'] = v),
+            ),
+            number(
+              t('delay'),
+              current['delay'] ?? 0,
+              0,
+              10000,
+              (v) => edit(() => current['delay'] = v.round()),
+            ),
+            if (current['type'] == 'particles')
+              number(
+                'count',
+                current['count'] ?? 24,
+                1,
+                256,
+                (v) => edit(() => current['count'] = v.round()),
+              ),
+            if (current['type'] == 'trail')
+              number(
+                'length',
+                current['length'] ?? 16,
+                1,
+                128,
+                (v) => edit(() => current['length'] = v.round()),
+              ),
+            Wrap(
+              children: [
+                for (final key in ['left', 'right', 'both'])
+                  FilterChip(
+                    label: Text(key),
+                    selected: (current['buttons'] ?? ['left', 'right', 'both'])
+                        .contains(key),
+                    onSelected: (on) => edit(() {
+                      final buttons = current['buttons'] ??= [
+                        'left',
+                        'right',
+                        'both',
+                      ];
+                      if (on) {
+                        buttons.add(key);
+                      } else if (buttons.length > 1) {
+                        buttons.remove(key);
+                      }
+                    }),
+                  ),
+              ],
+            ),
+          ],
+          timeline(),
+        ],
+      ],
+    );
+  }
+
   Values get states =>
-      branch == '*' ? doc['states'] : doc['branches']?[branch] ?? {};
-  Values get state => states[phase] ?? {};
+      branch == '*' ? current['states'] : current['branches']?[branch] ?? {};
+  Values get state => effect ? current : states[phase] ?? {};
   List get keys => state['tracks']?[prop] ?? [];
   int get duration => state['duration'] ?? 500;
   void change(void Function(Values) fn) {
     edit(() {
+      if (layered && current['locked'] == true) return;
+      if (effect) {
+        current['duration'] ??= 500;
+        fn(current);
+        return;
+      }
       final group = branch == '*'
-          ? doc['states']
-          : ((doc['branches'] ??= <String, dynamic>{})[branch] ??=
+          ? current['states']
+          : ((current['branches'] ??= <String, dynamic>{})[branch] ??=
                 <String, dynamic>{});
       final target = group[phase] ??= <String, dynamic>{};
       target.remove('inherit');
@@ -236,7 +442,11 @@ class _StudioState extends State<Studio> {
     if (time > duration) return;
     final key = <String, dynamic>{
       'time': time,
-      'value': prop == 'scale' ? 1.0 : 0.0,
+      'value': prop == 'color'
+          ? '#FF66AA'
+          : prop == 'scale'
+          ? 1.0
+          : 0.0,
       'easing': 'linear',
     };
     change((s) {
@@ -260,9 +470,9 @@ class _StudioState extends State<Studio> {
     if (!mounted) return;
     edit(() {
       if (sprite) {
-        final effects = doc['effects'] ??= [];
+        final effects = layered ? layers : doc['effects'] ??= [];
         final fx = effects.firstWhere(
-          (e) => e['type'] == 'sprite',
+          (e) => e['type'] == 'sprite' && e['locked'] != true,
           orElse: () => null,
         );
         if (fx == null) {
@@ -384,17 +594,20 @@ class _StudioState extends State<Studio> {
         Wrap(
           spacing: 12,
           children: [
-            menu(branch, ['*', 'left', 'right', 'both'], (v) => branch = v),
-            menu(phase, [
-              'press',
-              'hold',
-              'drag',
-              'release',
-              'idle',
-              'cancel',
-            ], (v) => phase = v),
+            if (!effect)
+              menu(branch, ['*', 'left', 'right', 'both'], (v) => branch = v),
+            if (!effect)
+              menu(phase, [
+                'press',
+                'hold',
+                'drag',
+                'release',
+                'idle',
+                'cancel',
+              ], (v) => phase = v),
             menu(prop, [
               'scale',
+              'color',
               'tint',
               'opacity',
               'radius',
@@ -478,13 +691,30 @@ class _StudioState extends State<Studio> {
             max(1, duration),
             (v) => keyValue('time', v.round()),
           ),
-          number(
-            prop,
-            key['value'] is num ? key['value'] : 1,
-            limits.first,
-            limits.last,
-            (v) => keyValue('value', v),
-          ),
+          if (prop == 'color')
+            Wrap(
+              children: [
+                for (final hex in [
+                  '#FF66AA',
+                  '#8359FF',
+                  '#27BAA0',
+                  '#F2AB32',
+                  '#FFFFFF',
+                ])
+                  IconButton(
+                    icon: Icon(Icons.circle, color: color(hex)),
+                    onPressed: () => keyValue('value', hex),
+                  ),
+              ],
+            )
+          else
+            number(
+              prop,
+              key['value'] is num ? key['value'] : 1,
+              limits.first,
+              limits.last,
+              (v) => keyValue('value', v),
+            ),
           menu(
             key['easing'] is String ? key['easing'] : 'linear',
             [
@@ -500,24 +730,25 @@ class _StudioState extends State<Studio> {
             (v) => keyValue('easing', v),
           ),
         ],
-        Wrap(
-          spacing: 10,
-          children: [
-            for (final fx in ['ripple', 'particles', 'trail'])
-              FilterChip(
-                label: Text(fx),
-                selected: (doc['effects'] ?? []).any((v) => v['type'] == fx),
-                onSelected: (on) => edit(() {
-                  final list = doc['effects'] ??= [];
-                  if (on) {
-                    list.add({'type': fx});
-                  } else {
-                    list.removeWhere((v) => v['type'] == fx);
-                  }
-                }),
-              ),
-          ],
-        ),
+        if (!layered)
+          Wrap(
+            spacing: 10,
+            children: [
+              for (final fx in ['ripple', 'particles', 'trail'])
+                FilterChip(
+                  label: Text(fx),
+                  selected: (doc['effects'] ?? []).any((v) => v['type'] == fx),
+                  onSelected: (on) => edit(() {
+                    final list = doc['effects'] ??= [];
+                    if (on) {
+                      list.add({'type': fx});
+                    } else {
+                      list.removeWhere((v) => v['type'] == fx);
+                    }
+                  }),
+                ),
+            ],
+          ),
       ],
     );
   }
@@ -562,6 +793,12 @@ class _StudioState extends State<Studio> {
               tooltip: t('template'),
               itemBuilder: (_) => [
                 for (final x in [
+                  'bloom',
+                  'shrink',
+                  'bounce',
+                  'wave',
+                  'burst',
+                  'tail',
                   'classic',
                   'minimal',
                   'ripple',
@@ -610,8 +847,17 @@ class _StudioState extends State<Studio> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (preview != null) MotionPreview(preview!),
-                timeline(),
+                if (layered) ...[
+                  menu(target, ['full', 'windows', 'linux'], (s) => target = s),
+                  Text(t(target == 'linux' ? 'linuxLayers' : 'overlayLayers')),
+                ],
+                if (preview != null)
+                  MotionPreview(
+                    preview!,
+                    target: layered ? target : 'full',
+                    key: ValueKey(preview),
+                  ),
+                editor(),
                 ExpansionTile(
                   title: Text(t('project')),
                   children: [

@@ -6,7 +6,8 @@ import 'platform.dart';
 
 class MotionPreview extends StatefulWidget {
   final Values data;
-  const MotionPreview(this.data, {super.key});
+  final String target;
+  const MotionPreview(this.data, {super.key, this.target = 'full'});
   @override
   State<MotionPreview> createState() => _MotionPreviewState();
 }
@@ -16,6 +17,20 @@ class _MotionPreviewState extends State<MotionPreview>
   late final Ticker ticker;
   String phase = 'idle', button = 'left';
   int now = 0, start = 0;
+  final starts = <String, int>{'idle': 0};
+  List<Values> get layers =>
+      (widget.data['motion']['effects'] as List? ?? []).cast<Values>();
+  bool get pending => layers.any((fx) {
+    final began = starts[fx['trigger']];
+    return began != null && now - began < fx['delay'] + fx['duration'];
+  });
+  void enter(String next) {
+    if (next == 'press' || next == 'cancel') starts.clear();
+    if (next == 'release') starts.remove('drag');
+    phase = next;
+    starts[next] = start = now;
+  }
+
   Offset? point;
   final trail = <Offset>[];
   @override
@@ -23,19 +38,15 @@ class _MotionPreviewState extends State<MotionPreview>
     super.initState();
     ticker = createTicker((t) {
       now = t.inMilliseconds;
-      if (phase == 'idle') {
-        setState(() {});
-        return;
-      }
+
       final ms = state['duration'] as int;
       if (now - start >= ms && ['press', 'release', 'cancel'].contains(phase)) {
-        phase = phase == 'press' ? 'hold' : 'idle';
-        start = now;
+        enter(phase == 'press' ? 'hold' : 'idle');
       }
       setState(() {});
-      if (phase == 'idle' && !animated) ticker.stop();
+      if (phase == 'idle' && !animated && !pending) ticker.stop();
     });
-    if (animated) ticker.start();
+    if (animated || pending) ticker.start();
   }
 
   bool get animated =>
@@ -68,14 +79,65 @@ class _MotionPreviewState extends State<MotionPreview>
             : 'left';
         trail.clear();
       }
-      if (next != phase) {
-        phase = next;
-        start = now;
-      }
+      if (next != phase || next == 'press') enter(next);
       point = e.localPosition;
       trail.add(point!);
       if (trail.length > 128) trail.removeAt(0);
     });
+  }
+
+  Iterable<Widget> layer(
+    Values fx,
+    Offset pos,
+    double time,
+    Values parent,
+    Color ink,
+  ) sync* {
+    var frame = parent;
+    final samples = fx['samples'];
+    if (samples != null) {
+      final began = starts[fx['trigger']];
+      if (began == null || !fx['buttons'].contains(button)) return;
+      time = (now - began - fx['delay']) / fx['duration'];
+      if (time < 0 || time >= 1) return;
+      frame = samples[(time * 64).round()];
+      pos += Offset(
+        (frame['x'] - parent['x']) * 1.0,
+        (frame['y'] - parent['y']) * 1.0,
+      );
+    } else if (phase == 'idle') {
+      return;
+    }
+    if (fx['type'] == 'sprite') {
+      final paths = fx['textures'] as List;
+      yield Positioned(
+        left: pos.dx - 32,
+        top: pos.dy - 32,
+        child: Transform.rotate(
+          angle: frame['rotation'] * pi / 180,
+          child: Transform.scale(
+            scale: frame['scale'] * 1.0,
+            child: Opacity(
+              opacity: frame['opacity'] * 1.0,
+              child: Image.memory(
+                base64Decode(
+                  widget.data['images'][paths[frame['frame'].round() %
+                      paths.length]],
+                ),
+                width: 64,
+                height: 64,
+              ),
+            ),
+          ),
+        ),
+      );
+    } else {
+      yield Positioned.fill(
+        child: CustomPaint(
+          painter: Effects([fx], pos, trail, time, ink, frame),
+        ),
+      );
+    }
   }
 
   @override
@@ -83,9 +145,18 @@ class _MotionPreviewState extends State<MotionPreview>
     final duration = state['duration'] as int, loop = state['loop'] as int;
     final time = duration == 0 ? 1.0 : (now - start) / duration;
     final t = loop == 0 || time < loop ? time % 1 : 1.0;
-    final f = state['frames'][(t * 64).round()];
+    final Values f = {...state['frames'][(t * 64).round()]};
+    if (widget.target == 'linux') {
+      f.addAll({'rotation': 0, 'opacity': 1, 'x': 0, 'y': 0});
+    }
     final data = widget.data;
-    final effects = (data['motion']['effects'] as List? ?? []).cast<Values>();
+    final List? enabled = data['motion']['buttons'];
+    final effects =
+        widget.target == 'linux' ||
+            (enabled != null && button != 'both' && !enabled.contains(button))
+        ? <Values>[]
+        : layers;
+    final cursor = data['motion']['cursorIndex'] ?? effects.length;
     final item = data['manifest']['cursor']?['default'];
     final frames = item?['frames'];
     final path =
@@ -115,59 +186,39 @@ class _MotionPreviewState extends State<MotionPreview>
                     Offset(f['x'] * 1.0, f['y'] * 1.0);
                 return Stack(
                   children: [
-                    if (phase != 'idle')
-                      Positioned.fill(
-                        child: CustomPaint(
-                          painter: Effects(effects, pos, trail, t, ink, f),
-                        ),
-                      ),
-                    Positioned(
-                      left: pos.dx - 24,
-                      top: pos.dy - 24,
-                      child: Transform.rotate(
-                        angle: f['rotation'] * pi / 180,
-                        child: Transform.scale(
-                          scale: f['scale'] * 1.0,
-                          child: Opacity(
-                            opacity: f['opacity'] * 1.0,
-                            child: ColorFiltered(
-                              colorFilter: ColorFilter.mode(
-                                ink.withValues(alpha: f['tint'] * 1.0),
-                                BlendMode.srcATop,
-                              ),
-                              child: image == null
-                                  ? Image.asset(
-                                      'assets/default-0.png',
-                                      width: 48,
-                                    )
-                                  : Image.memory(
-                                      base64Decode(image),
-                                      width: 48,
-                                    ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (phase != 'idle')
-                      for (final fx in effects.where(
-                        (e) => e['type'] == 'sprite',
-                      ))
+                    for (var i = 0; i <= effects.length; i++) ...[
+                      if (i == cursor || effects.isEmpty)
                         Positioned(
-                          left: pos.dx - 32,
-                          top: pos.dy - 32,
-                          child: Opacity(
-                            opacity: f['opacity'] * 1.0,
-                            child: Image.memory(
-                              base64Decode(
-                                data['images'][fx['textures'][f['frame']
-                                        .round() %
-                                    fx['textures'].length]],
+                          left: pos.dx - 24,
+                          top: pos.dy - 24,
+                          child: Transform.rotate(
+                            angle: f['rotation'] * pi / 180,
+                            child: Transform.scale(
+                              scale: f['scale'] * 1.0,
+                              child: Opacity(
+                                opacity: f['opacity'] * 1.0,
+                                child: ColorFiltered(
+                                  colorFilter: ColorFilter.mode(
+                                    ink.withValues(alpha: f['tint'] * 1.0),
+                                    BlendMode.srcATop,
+                                  ),
+                                  child: image == null
+                                      ? Image.asset(
+                                          'assets/default-0.png',
+                                          width: 48,
+                                        )
+                                      : Image.memory(
+                                          base64Decode(image),
+                                          width: 48,
+                                        ),
+                                ),
                               ),
-                              width: 64,
                             ),
                           ),
                         ),
+                      if (i < effects.length)
+                        ...layer(effects[i], pos, t, f, ink),
+                    ],
                     Positioned(
                       left: 14,
                       bottom: 10,
@@ -203,10 +254,19 @@ class Effects extends CustomPainter {
   @override
   void paint(Canvas c, Size size) {
     for (final fx in effects) {
-      final base = fx['color'] == null ? ink : color(fx['color']);
+      final independent = fx['samples'] != null;
+      final base = independent
+          ? color(frame['color'])
+          : fx['color'] == null
+          ? ink
+          : color(fx['color']);
       final paint = Paint()
-        ..color = base.withValues(alpha: (1 - t) * frame['opacity']);
-      final radius = frame['radius'] > 0
+        ..color = base.withValues(
+          alpha: (independent ? 1.0 : 1 - t) * frame['opacity'],
+        );
+      final radius = independent
+          ? frame['radius'] * frame['scale'] * 1.0
+          : frame['radius'] > 0
           ? frame['radius'] * 1.0
           : (fx['radius'] ?? 76) * t;
       switch (fx['type']) {
@@ -217,22 +277,28 @@ class Effects extends CustomPainter {
               : (fx['width'] ?? 3) * 1.0;
           c.drawCircle(pos, radius, paint);
         case 'particles':
-          final rng = Random(fx['seed'] ?? 7);
+          int seed = fx['seed'] ?? 7;
+          double random() {
+            seed = (seed * 1664525 + 1013904223) & 0xffffffff;
+            return seed / 4294967296;
+          }
           for (int i = 0; i < (fx['count'] ?? 24); i++) {
             c.drawCircle(
               pos +
                   Offset.fromDirection(
-                    rng.nextDouble() * 2 * pi,
-                    radius * (.25 + rng.nextDouble()),
+                    random() * 2 * pi + frame['rotation'] * pi / 180,
+                    radius * (.25 + random()),
                   ),
-              1 + 3 * rng.nextDouble(),
+              1 + 3 * random(),
               paint,
             );
           }
         case 'trail':
           final count = min<int>(trail.length, fx['length'] ?? 16);
           for (int i = 0; i < count; i++) {
-            paint.color = base.withValues(alpha: (1 - i / count) * .65);
+            paint.color = base.withValues(
+              alpha: (1 - i / count) * (independent ? frame['opacity'] : .65),
+            );
             c.drawCircle(
               trail[trail.length - i - 1],
               8 * (1 - i / count),

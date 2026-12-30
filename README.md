@@ -8,11 +8,11 @@ Mochira brings an outlined pointer and 48 companion states to Linux and Windows.
 
 ## [Community store](community/README.md) and [Motion Studio](motion/README.md)
 
-The experimental 0.2 desktop build imports versioned .mochira cursor packs, animations and bundles. Mix components from your library or edit a timeline in Studio. The self-hosted store supports GitHub login, submissions and independent review. Advanced visual effects are preview only. See the guides for runtime dependencies and platform limits.
+The experimental 0.3 desktop build imports versioned .mochira cursor packs, animations and bundles. Mix components from your library or edit a timeline in Studio. The self-hosted store supports GitHub login, submissions and independent review. Layer support varies by platform. See the guides for runtime dependencies and platform limits.
 
 ## [Mochira desktop preview](apps/mochira/README.md)
 
-The Flutter app previews, installs and restores the bundled theme. Click feedback runs independently in a Windows or macOS user service, or through a matching Linux patch. Build on the target system with Flutter 3.32.8 and `python3 scripts/build.py desktop`. The community `/download` page lists published `Mochira-Client-` packages. Use **Install in Mochira** on a published version to preview it before importing. Applying a work is a separate action.
+The Flutter app previews, installs and restores the bundled theme. Manage silent Windows and Linux services in the app. Motion v2 adds layered Windows overlays and compiles scale and tint for matching Linux patches. macOS retains its existing user service. Build on the target system with Flutter 3.32.8 and `python3 scripts/build.py desktop`. The community `/download` page lists published `Mochira-Client-` packages. Use **Install in Mochira** on a published version to preview it before importing. Applying a work is a separate action.
 
 ## Experimental features
 
@@ -23,7 +23,7 @@ The Flutter app previews, installs and restores the bundled theme. Click feedbac
 
 | Platform | Files | What to expect |
 | --- | --- | --- |
-| Windows x64 | Setup.exe or Portable.zip | 17 scheme roles and an optional tray app for visual feedback |
+| Windows x64 | Setup.exe or Portable.zip | Legacy releases only. Use the desktop client for silent feedback |
 | Linux | Linux-Xcursor.tar.gz | 12 sizes from 16 to 96 px, usable independently |
 | Ubuntu 24.04 / 26.04 amd64 GNOME Wayland | Matching .deb and Tools.tar.gz | Native cursor scaling on the exact tested Mutter and Shell versions only |
 | Kubuntu 24.04 / 26.04 amd64 Plasma Wayland | Matching KWin .deb and Tools.tar.gz | Native press, hold and release on the listed KWin versions |

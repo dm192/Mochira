@@ -96,7 +96,7 @@ static BOOL request(const char *op, BOOL *running, BOOL *enabled) {
         return GetLastError() == ERROR_FILE_NOT_FOUND && !strcmp(op,"status");
     DWORD count = 0, id = GetCurrentProcessId();
     char msg[128], reply[256] = {0}, expected[256];
-    StringCchPrintfA(msg, sizeof(msg), "{\"v\":1,\"id\":%lu,\"op\":\"%s\"}", id, op);
+    StringCchPrintfA(msg, sizeof(msg), "{\"v\":2,\"id\":%lu,\"op\":\"%s\"}", id, op);
     BOOL sent = WriteFile(pipe, msg, (DWORD)strlen(msg), &count, NULL);
     count = 0;
     for (int i = 0; sent && i < 200 && PeekNamedPipe(pipe,NULL,0,NULL,&count,NULL) && !count; ++i)
@@ -106,7 +106,7 @@ static BOOL request(const char *op, BOOL *running, BOOL *enabled) {
     if (!received) return FALSE;
     *enabled = strstr(reply, "\"enabled\":true") != NULL;
     StringCchPrintfA(expected, sizeof(expected),
-                     "{\"v\":1,\"id\":%lu,\"enabled\":%s,\"error\":null}\n",
+                     "{\"v\":2,\"id\":%lu,\"enabled\":%s,\"error\":null}\n",
                      id, *enabled ? "true" : "false");
     *running = !strcmp(expected,reply);
     return *running;
@@ -126,13 +126,13 @@ static BOOL execute(const char *op) {
     }
     if (!strcmp(op, "status")) {
         if (!request(op, &running, &enabled)) return FALSE;
-        printf("{\"protocol\":1,\"running\":%s,\"enabled\":%s,\"installed\":%s,"
+        printf("{\"protocol\":1,\"serviceVersion\":2,\"backend\":\"windows\",\"effective\":%s,\"running\":%s,\"enabled\":%s,\"installed\":%s,"
                "\"managed\":%s,\"active\":%s,\"auto\":%s,\"canRestore\":%s,\"canApply\":true}\n",
-               JSON(running), JSON(enabled), JSON(registered), JSON(registered),
+               JSON(running && enabled), JSON(running), JSON(enabled), JSON(registered), JSON(registered),
                JSON(active), JSON(autostart), JSON(active && saved));
         return TRUE;
     }
-    if (!strcmp(op, "enable") || !strcmp(op,"disable") || !strcmp(op,"stop"))
+    if (!strcmp(op, "enable") || !strcmp(op,"disable") || !strcmp(op,"stop") || !strcmp(op,"reload"))
         return request(op, &running, &enabled);
     DWORD size = 0;
     if (!strcmp(op, "autoOn")) {

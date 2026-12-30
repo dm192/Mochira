@@ -89,7 +89,7 @@
   "addFrame": "Add frame",
   "texture": "Texture",
   "template": "Template",
-  "trialHint": "Experimental · Extra effects are preview only. System support varies.",
+  "trialHint": "Experimental · Actual effects depend on the backend.",
   "offline": "Offline",
   "hotspot": "Hotspot",
   "localOnly": "Import first. Applying changes desktop settings.",
@@ -107,5 +107,10 @@
   "registerLink": "Register web links",
   "removeLink": "Unregister web links",
   "linkOn": "Links registered",
-  "linkOff": "Links unregistered"
+  "linkOff": "Links unregistered",
+  "backend": "Backend",
+  "layers": "Motion v2 · Layers",
+  "delay": "Delay (ms)",
+  "overlayLayers": "Windows · Layered highlight, native pointer unchanged",
+  "linuxLayers": "Linux · Native scale and tint only"
 }

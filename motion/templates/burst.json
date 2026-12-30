@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "name": "Burst",
+  "layers": [
+    {
+      "type": "particles",
+      "trigger": "release",
+      "duration": 600,
+      "count": 16,
+      "seed": 7
+    }
+  ]
+}

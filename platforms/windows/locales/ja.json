@@ -89,7 +89,7 @@
   "addFrame": "フレーム追加",
   "texture": "テクスチャ",
   "template": "テンプレート",
-  "trialHint": "実験的 · 追加効果はプレビュー限定。環境により動作が異なります。",
+  "trialHint": "実験機能 · 効果はバックエンドによって異なります。",
   "offline": "オフライン",
   "hotspot": "ホットスポット",
   "localOnly": "適用するとデスクトップ設定が変わります。",
@@ -107,5 +107,10 @@
   "registerLink": "リンクを登録",
   "removeLink": "リンク登録を解除",
   "linkOn": "登録しました",
-  "linkOff": "解除しました"
+  "linkOff": "解除しました",
+  "backend": "バックエンド",
+  "layers": "Motion v2 · レイヤー",
+  "delay": "遅延 (ms)",
+  "overlayLayers": "Windows · 多層ハイライト、システムカーソルを維持",
+  "linuxLayers": "Linux · 拡縮と着色のみ"
 }

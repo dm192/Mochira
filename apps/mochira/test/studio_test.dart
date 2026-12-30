@@ -56,6 +56,26 @@ void main() {
       500,
     );
     expect(calls, ['preview', 'preview']);
+    await tester.ensureVisible(find.text('layers'));
+    await tester.tap(find.text('layers'));
+    await tester.pump();
+    final converted = jsonDecode(motion.readAsStringSync());
+    expect(converted['version'], 2);
+    expect(converted['layers'].single['states']['press']['duration'], 500);
+    final lock = find.byIcon(Icons.lock_open);
+    await tester.ensureVisible(lock);
+    await tester.tap(lock);
+    await tester.pump();
+    expect(
+      jsonDecode(motion.readAsStringSync())['layers'].single['locked'],
+      true,
+    );
+    await tester.tap(find.byIcon(Icons.undo));
+    await tester.pump();
+    expect(
+      jsonDecode(motion.readAsStringSync())['layers'].single['locked'],
+      isNull,
+    );
     await tester.pumpWidget(const SizedBox());
   });
 }

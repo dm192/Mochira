@@ -8,6 +8,8 @@ export const languages = {
 };
 export type Lang = keyof typeof languages;
 const words = {
+  layersSupport:
+    "Windows 多层叠加 · Linux 缩放与着色 · 空闲和取消特效仅限预览|Windows 多層疊加 · Linux 縮放與著色 · 閒置和取消特效僅限預覽|Windows layers · Linux scale and tint · Idle and cancel effects in previews only|Windows 多層表示 · Linux 拡縮と着色 · 待機・キャンセル効果はプレビューのみ|Windows 다중 레이어 · Linux 크기와 색상 · 대기 및 취소 효과는 미리 보기 전용",
   getApp: "下载 Mochira|下載 Mochira|Get Mochira|Mochira を入手|Mochira 다운로드",
   openApp:
     "在 Mochira 中安装|在 Mochira 中安裝|Install in Mochira|Mochira でインストール|Mochira에서 설치",

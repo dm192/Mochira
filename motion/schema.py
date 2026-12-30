@@ -167,3 +167,51 @@ save(
     ),
 )
 save("templates/empty.json", dict(version=1, name="Empty", states={}))
+
+# Layer order defines back-to-front compositing. The cursor layer owns
+# the original branch state machine so it can be projected to MOT1.
+common = dict(name=text, hidden={"type": "boolean"}, locked={"type": "boolean"})
+cursor = obj(
+    dict(**common, type={"const": "cursor"}, states=states, branches=motion["properties"]["branches"]),
+    ["type", "states"],
+)
+fx = obj(
+    {
+        **effect["properties"],
+        **common,
+        "trigger": {"enum": list(STATES)},
+        "delay": time,
+        "duration": number(1, 10000, True),
+        "buttons": array({"enum": ["left", "right", "both"]}, 3),
+        "tracks": state["properties"]["tracks"],
+    },
+    ["type"],
+)
+v2 = obj(
+    dict(
+        **{k: motion["properties"][k] for k in ("$schema", "name", "color", "buttons")},
+        version={"const": 2},
+        layers=array({"oneOf": [cursor, fx]}, 9)
+    ),
+    ["version", "layers"],
+)
+v2["$schema"] = motion["$schema"]
+v2["$defs"] = motion["$defs"]
+save("schemas/motion-v2.json", v2)
+ring = dict(type="ripple", trigger="press", duration=420, radius=76, width=3)
+burst = dict(type="particles", trigger="release", duration=600, count=16, seed=7)
+trail = dict(type="trail", trigger="drag", duration=1200, length=16)
+for key, layers in {
+    "shrink": [
+        dict(
+            type="cursor",
+            states={"press": dict(duration=140, scale=0.88, tint=0.7), "release": dict(duration=180)},
+        )
+    ],
+    "bounce": [dict(type="cursor", states=classic["states"])],
+    "wave": [ring],
+    "burst": [burst],
+    "tail": [trail],
+    "bloom": [ring, dict(type="cursor", states=classic["states"]), trail, burst],
+}.items():
+    save("templates/" + key + ".json", dict(version=2, name=key.title(), layers=layers))

@@ -131,6 +131,19 @@ class LocalPlatform extends MochiraPlatform {
     if (status['protocol'] != 1) {
       throw const FormatException('Protocol mismatch');
     }
+    if (!Platform.isMacOS) {
+      final file = File(p.join(configFile.parent.path, 'active.json'));
+      try {
+        if (await file.exists()) {
+          final active = jsonDecode(await file.readAsString());
+          if (active is Map) status['activeMotion'] = active['motion'];
+        }
+      } on FileSystemException catch (e) {
+        status['controlError'] = '$e';
+      } on FormatException catch (e) {
+        status['controlError'] = '$e';
+      }
+    }
     return status;
   }
 

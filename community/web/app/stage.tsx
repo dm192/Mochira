@@ -110,7 +110,12 @@ export function Stage({ data, t, auto = false }: { data: Preview; t: T; auto?: b
       const img = cache.get(name)!;
       return img.naturalWidth ? img : undefined;
     }
+    // Effect clocks outlive the cursor's phase. A new press starts a clean gesture.
+    const starts = new Map<string, number>([["idle", performance.now()]]);
     function enter(next: string) {
+      if (next === "press" || next === "cancel") starts.clear();
+      if (next === "release") starts.delete("drag");
+      starts.set(next, performance.now());
       phase = next;
       start = performance.now();
       schedule();
@@ -139,45 +144,68 @@ export function Stage({ data, t, auto = false }: { data: Preview; t: T; auto?: b
       const cx = x + f.x,
         cy = y + f.y;
       ctx.clearRect(0, 0, w, h);
-      if (
-        phase !== "idle" &&
-        (data.motion.buttons?.some((b) => button === b || button === "both") ?? true)
-      )
-        for (const fx of effects) {
+      let pending = false;
+      const enabled = data.motion.buttons?.some((b) => button === b || button === "both") ?? true;
+      const split = data.motion.cursorIndex ?? effects.length;
+      const paintLayers = (front: boolean) => {
+        if (!enabled) return;
+        for (const [index, fx] of effects.entries()) {
+          const independent = !!fx.samples;
+          if (front !== (independent ? index >= split : fx.type === "sprite")) continue;
+          let sample = f,
+            progress = p;
+          if (independent) {
+            const began = starts.get(fx.trigger!);
+            if (began === undefined || !fx.buttons?.includes(button)) continue;
+            progress = (now - began - (fx.delay ?? 0)) / fx.duration!;
+            if (progress >= 1) continue;
+            pending = true;
+            if (progress < 0) continue;
+            sample = fx.samples![Math.round(64 * progress)];
+          } else if (phase === "idle") continue;
+          const color = independent ? sample.color : fx.color || sample.color;
+          const radius = independent ? sample.radius : sample.radius || (fx.radius || 76) * progress;
           ctx.save();
-          const color = fx.color || f.color;
-          ctx.fillStyle = ctx.strokeStyle = color;
-          ctx.globalAlpha = (1 - p) * f.opacity;
-          const radius = f.radius || (fx.radius || 76) * p;
-          if (fx.type === "ripple") {
-            ctx.lineWidth = f.width || fx.width || 3;
-            ctx.beginPath();
-            ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-            ctx.stroke();
+          ctx.translate(x + sample.x, y + sample.y);
+          if (independent) {
+            ctx.rotate((sample.rotation * Math.PI) / 180);
+            ctx.scale(sample.scale, sample.scale);
           }
-          if (fx.type === "particles") {
+          ctx.fillStyle = ctx.strokeStyle = color;
+          ctx.globalAlpha = sample.opacity * (independent || fx.type === "sprite" ? 1 : 1 - progress);
+          if (fx.type === "ripple") {
+            ctx.lineWidth = sample.width || fx.width || 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius, 0, 2 * Math.PI);
+            ctx.stroke();
+          } else if (fx.type === "particles") {
             let seed = fx.seed ?? 7;
             const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
             for (let i = 0; i < (fx.count ?? 24); i++) {
-              const a = random() * Math.PI * 2,
+              const angle = random() * Math.PI * 2,
                 r = radius * (0.25 + random());
               ctx.beginPath();
-              ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1 + 3 * random(), 0, 2 * Math.PI);
+              ctx.arc(Math.cos(angle) * r, Math.sin(angle) * r, 1 + 3 * random(), 0, 2 * Math.PI);
               ctx.fill();
             }
-          }
-          if (fx.type === "trail") {
-            const count = Math.min(trail.length, fx.length ?? 16);
-            for (let i = 0; i < count; i++) {
+          } else if (fx.type === "trail") {
+            const n = Math.min(trail.length, fx.length ?? 16);
+            for (let i = 0; i < n; i++) {
               const [tx, ty] = trail[trail.length - i - 1];
-              ctx.globalAlpha = 0.65 * (1 - i / count) * (phase === "release" ? 1 - p : 1);
+              ctx.globalAlpha =
+                (1 - i / n) * (independent ? sample.opacity : 0.65 * (phase === "release" ? 1 - p : 1));
               ctx.beginPath();
-              ctx.arc(tx, ty, 8 * (1 - i / count), 0, 2 * Math.PI);
+              ctx.arc(tx - x, ty - y, 8 * (1 - i / n), 0, 2 * Math.PI);
               ctx.fill();
             }
+          } else if (fx.type === "sprite" && fx.textures?.length) {
+            const img = image(fx.textures[Math.round(sample.frame) % fx.textures.length]);
+            if (img) ctx.drawImage(img, -32, -32, 64, 64);
           }
           ctx.restore();
         }
+      };
+      paintLayers(false);
       const idx =
         frames.length > 1 && !reduce
           ? Math.floor((now - origin) / (role?.period || 80)) % frames.length
@@ -214,35 +242,21 @@ export function Stage({ data, t, auto = false }: { data: Preview; t: T; auto?: b
       ctx.shadowColor = "#3e163633";
       ctx.drawImage(buffer, -size / 2, -size / 2, size, size);
       ctx.restore();
-      if (
-        phase !== "idle" &&
-        (data.motion.buttons?.some((b) => button === b || button === "both") ?? true)
-      )
-        for (const fx of effects)
-          if (fx.type === "sprite" && fx.textures?.length) {
-            const img = image(fx.textures[Math.round(f.frame) % fx.textures.length]);
-            if (img) {
-              ctx.save();
-              ctx.globalAlpha = f.opacity;
-              ctx.drawImage(img, cx - 32, cy - 32, 64, 64);
-              ctx.restore();
-            }
-          }
+      paintLayers(true);
       if (p === 1 && phase === "press") enter("hold");
       else if (p === 1 && (phase === "release" || phase === "cancel")) {
-        x = w / 2;
-        y = h / 2;
         enter("idle");
       }
-      if (p < 1 || (!reduce && frames.length > 1) || (auto && !reduce && now - origin < 800)) schedule();
+      if (pending || p < 1 || (!reduce && frames.length > 1) || (auto && !reduce && now - origin < 800))
+        schedule();
     }
     function down(e: PointerEvent) {
       if (e.button !== 0 && e.button !== 2) return;
       canvas.setPointerCapture(e.pointerId);
       held = e.buttons;
       button = held === 3 ? "both" : held === 2 ? "right" : "left";
-      px = e.offsetX;
-      py = e.offsetY;
+      x = px = e.offsetX;
+      y = py = e.offsetY;
       trail.length = 0;
       enter("press");
     }

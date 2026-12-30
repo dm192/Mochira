@@ -1,13 +1,14 @@
-// The service shares the tray's UI thread for state changes. Pipe I/O stays
+// The service owns a non-activating overlay. Pipe I/O stays
 // on a worker so a slow controller cannot delay the overlay or input.
 #include "channel.h"
 static volatile LONG feedbackEnabled = 1;
 static HANDLE channel;
 
-static void enableFeedback(BOOL enabled) {
+static BOOL enableFeedback(BOOL enabled) {
     DWORD value = enabled;
-    RegSetKeyValueW(HKEY_CURRENT_USER, settings, L"Feedback", REG_DWORD, &value, sizeof(value));
+    if (RegSetKeyValueW(HKEY_CURRENT_USER, settings, L"Feedback", REG_DWORD, &value, sizeof(value)) != ERROR_SUCCESS) return FALSE;
     InterlockedExchange(&feedbackEnabled, enabled);
+    return TRUE;
 }
 
 static BOOL createChannel(void) {
@@ -34,22 +35,25 @@ static DWORD WINAPI serve(LPVOID window) {
             continue;
         }
         char request[128] = {0}, response[192], op[16], expected[128];
-        DWORD count = 0, id;
+        DWORD count = 0, id, version;
         BOOL stop = FALSE;
         for (int i = 0; i < 100 && PeekNamedPipe(channel, NULL, 0, NULL, &count, NULL) && !count; ++i)
             Sleep(10);
         // Only the canonical single-message envelope from control.c is accepted.
         if (count && ReadFile(channel, request, sizeof(request)-1, &count, NULL) &&
-            sscanf(request, "{\"v\":1,\"id\":%lu,\"op\":\"%15[a-z]", &id, op) == 2) {
-            StringCchPrintfA(expected, sizeof(expected), "{\"v\":1,\"id\":%lu,\"op\":\"%s\"}", id, op);
+            sscanf(request, "{\"v\":%lu,\"id\":%lu,\"op\":\"%15[a-z]", &version, &id, op) == 3 && (version==1 || version==2)) {
+            StringCchPrintfA(expected, sizeof(expected), "{\"v\":%lu,\"id\":%lu,\"op\":\"%s\"}", version, id, op);
             if (strlen(expected) == count && !memcmp(request, expected, count)) {
                 BOOL valid = TRUE;
-                if (!strcmp(op, "enable")) enableFeedback(TRUE);
-                else if (!strcmp(op, "disable")) enableFeedback(FALSE);
+                if (!strcmp(op,"reload")) valid=(BOOL)SendMessageW((HWND)window,RELOAD,0,0);
+                else if (!strcmp(op,"enable") || !strcmp(op,"disable")) {
+                    valid=enableFeedback(!strcmp(op,"enable"));
+                    if (!feedbackEnabled) SendMessageW((HWND)window,RESET_GESTURE,0,0);
+                }
                 else if (!strcmp(op, "stop")) stop = TRUE;
                 else if (strcmp(op, "status")) valid = FALSE;
                 StringCchPrintfA(response, sizeof(response),
-                    "{\"v\":1,\"id\":%lu,\"enabled\":%s,\"error\":%s}\n", id,
+                    "{\"v\":%lu,\"id\":%lu,\"enabled\":%s,\"error\":%s}\n", version, id,
                     feedbackEnabled ? "true" : "false", valid ? "null" : "\"unsupported\"");
                 WriteFile(channel, response, (DWORD)strlen(response), &count, NULL);
                 FlushFileBuffers(channel);

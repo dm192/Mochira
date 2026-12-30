@@ -1,0 +1,92 @@
+{
+  "version": 2,
+  "name": "Bloom",
+  "layers": [
+    {
+      "type": "ripple",
+      "trigger": "press",
+      "duration": 420,
+      "radius": 76,
+      "width": 3
+    },
+    {
+      "type": "cursor",
+      "states": {
+        "press": {
+          "duration": 800,
+          "tracks": {
+            "scale": [
+              {
+                "time": 0,
+                "value": 1
+              },
+              {
+                "time": 800,
+                "value": 0.9,
+                "easing": "outQuint"
+              }
+            ],
+            "tint": [
+              {
+                "time": 0,
+                "value": 0
+              },
+              {
+                "time": 800,
+                "value": 1,
+                "easing": "outQuint"
+              }
+            ]
+          }
+        },
+        "hold": {
+          "scale": 0.9,
+          "tint": 1
+        },
+        "drag": {
+          "inherit": "hold"
+        },
+        "release": {
+          "duration": 500,
+          "tracks": {
+            "scale": [
+              {
+                "time": 0,
+                "value": "current"
+              },
+              {
+                "time": 500,
+                "value": 1,
+                "easing": "outElastic"
+              }
+            ],
+            "tint": [
+              {
+                "time": 0,
+                "value": "current"
+              },
+              {
+                "time": 500,
+                "value": 0,
+                "easing": "outQuint"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "trail",
+      "trigger": "drag",
+      "duration": 1200,
+      "length": 16
+    },
+    {
+      "type": "particles",
+      "trigger": "release",
+      "duration": 600,
+      "count": 16,
+      "seed": 7
+    }
+  ]
+}

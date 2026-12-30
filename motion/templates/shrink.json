@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "name": "Shrink",
+  "layers": [
+    {
+      "type": "cursor",
+      "states": {
+        "press": {
+          "duration": 140,
+          "scale": 0.88,
+          "tint": 0.7
+        },
+        "release": {
+          "duration": 180
+        }
+      }
+    }
+  ]
+}

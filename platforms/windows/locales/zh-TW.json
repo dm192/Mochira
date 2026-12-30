@@ -89,7 +89,7 @@
   "addFrame": "新增影格",
   "texture": "貼圖",
   "template": "範本",
-  "trialHint": "實驗功能 · 額外特效只供預覽，系統效果視平台而定。",
+  "trialHint": "實驗功能 · 實際效果取決於繪製後端。",
   "offline": "離線",
   "hotspot": "熱點",
   "localOnly": "可分開套用，套用會修改桌面設定。",
@@ -107,5 +107,10 @@
   "registerLink": "註冊網頁連結",
   "removeLink": "移除網頁連結註冊",
   "linkOn": "已註冊網頁連結",
-  "linkOff": "已取消註冊"
+  "linkOff": "已取消註冊",
+  "backend": "繪製後端",
+  "layers": "Motion v2 · 圖層",
+  "delay": "延遲 (ms)",
+  "overlayLayers": "Windows · 多層高亮，保留系統游標",
+  "linuxLayers": "Linux · 原生縮放與著色"
 }

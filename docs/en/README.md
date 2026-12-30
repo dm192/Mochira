@@ -38,7 +38,9 @@ open dist/Mochira.app
 
 `swift test --package-path platforms/macos`
 
-## Windows x64
+Use Services in the desktop app to start or stop animation and configure login startup. Windows and Linux services run silently after the app window closes. Stopping the Linux service pauses feedback until restart and preserves the previous preference. Experimental Motion v2 adds layers. Windows draws ripples, particles, trails and sprites. Linux patches apply scale and tint only. Preview the remaining layers in Studio.
+
+## Windows x64 · Legacy tray releases
 
 Run Setup for your account. Applying the scheme and starting at sign-in are optional. For portable use, extract the ZIP to a permanent folder, assign cursor files in Mouse → Pointers and run Mochira.exe. Right-click the tray icon for version, language, startup, About and Exit. The app adds visual feedback without replacing the system pointer. If the tray icon is missing, check hidden icons. Before moving or deleting a portable copy, turn off startup, exit and select another scheme. Exit before uninstalling Setup through Settings. An unchanged active scheme is restored from backup.
 
@@ -132,6 +134,6 @@ Malsa (dm192) & contributors · AI assistance — OpenAI ChatGPT (Codex)
 
 ## Community and Studio · experimental
 
-Search the free store or import a local .mochira file without signing in. Library keeps multiple versions. Apply cursors and motion separately, select an earlier version to revert or reset each part. Applying affects desktop settings. Studio saves drafts locally and previews keyframes, easing, sprites, particles, trails and ripples. Extra effects are preview only. Windows animates the overlay, macOS scaling depends on system support and Linux requires an exact patch with Feedback2. Older backends retain classic feedback. GitHub login and distribution permission are required to submit. Each version needs independent human approval.
+Search the free store or import a local .mochira file without signing in. Library keeps multiple versions. Apply cursors and motion separately, select an earlier version to revert or reset each part. Applying affects desktop settings. Studio saves drafts locally and previews keyframes, easing, sprites, particles, trails and ripples. Windows animates the overlay, macOS scaling depends on system support and Linux requires an exact patch with Feedback2. Older backends retain classic feedback. GitHub login and distribution permission are required to submit. Each version needs independent human approval.
 
 [Creator guide](../../motion/README.md) · [Self-host the store](../../community/README.md)

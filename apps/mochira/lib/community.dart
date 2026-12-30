@@ -1,3 +1,5 @@
+import 'animation_service.dart';
+import 'dart:io';
 import 'dart:async';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +11,7 @@ import 'studio.dart';
 class CommunityPage extends StatefulWidget {
   final int page;
   final String? initialPath;
+  final AnimationService? animations;
   final String Function(String) t;
   final List<String> roles;
   const CommunityPage(
@@ -16,6 +19,7 @@ class CommunityPage extends StatefulWidget {
     this.t,
     this.roles, {
     this.initialPath,
+    this.animations,
     super.key,
   });
   @override
@@ -156,7 +160,21 @@ class _CommunityPageState extends State<CommunityPage> {
   );
   Future<void> apply(String op, String part) async {
     if (!await confirm(t('localOnly'))) return;
-    await pack([op, if (op != 'reset') detail!['path'], '--part', part]);
+    final service = widget.animations;
+    if (part == 'motion' && !Platform.isMacOS && service != null) {
+      if (op == 'reset') {
+        await service.resetProfile();
+      } else {
+        final profile = AnimationProfile(detail!['path']);
+        if (op == 'trial') {
+          await service.preview(profile);
+        } else {
+          await service.setProfile(profile);
+        }
+      }
+    } else {
+      await pack([op, if (op != 'reset') detail!['path'], '--part', part]);
+    }
     await load();
   }
 
@@ -164,6 +182,8 @@ class _CommunityPageState extends State<CommunityPage> {
     final m = row['manifest'];
     final fav = (account['favorites'] ?? []).contains(row['work']);
     return [
+      if (preview?['motion']?['version'] == 2)
+        Text("Motion v2 · ${t('linuxLayers')} · ${t('overlayLayers')}"),
       if (preview?['timeline'] != null)
         MotionPreview(preview!, key: ValueKey(row)),
       SelectableText(

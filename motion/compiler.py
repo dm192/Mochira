@@ -1,4 +1,4 @@
-"""Motion v1. Compile data once, never evaluate user code during input."""
+"""Compile data once, never evaluate user code during input."""
 
 import json
 import math
@@ -24,7 +24,8 @@ LIMITS = dict(
 
 
 def validate(kind, value):
-    schema = json.loads((ROOT / "schemas" / f"{kind}-v1.json").read_text())
+    version = 2 if kind == "motion" and isinstance(value, dict) and value.get("version") == 2 else 1
+    schema = json.loads((ROOT / "schemas" / f"{kind}-v{version}.json").read_text())
     error = next(Draft202012Validator(schema).iter_errors(value), None)
     if error:
         raise ValueError(f"{kind}{error.json_path}: {error.message[:200]}")
@@ -62,8 +63,7 @@ def ease(e, t):
 def mix(a, b, t):
     if isinstance(a, str):
         return "#" + "".join(
-            "%02X"
-            % min(255, max(0, round(int(a[i : i + 2], 16) * (1 - t) + int(b[i : i + 2], 16) * t)))
+            "%02X" % min(255, max(0, round(int(a[i : i + 2], 16) * (1 - t) + int(b[i : i + 2], 16) * t)))
             for i in (1, 3, 5)
         )
     return a + (b - a) * t
@@ -91,7 +91,24 @@ def sample(state, prev, t):
     return result
 
 
-def compile_motion(doc):
+def check_tracks(state):
+    for prop, keys in state.get("tracks", {}).items():
+        last = -1
+        for key in keys:
+            v = key["value"]
+            valid = (
+                isinstance(v, str) and v.startswith("#")
+                if prop == "color"
+                else isinstance(v, (int, float)) and LIMITS[prop][0] <= v <= LIMITS[prop][1]
+            )
+            if not (valid or (v == "current" and key["time"] == 0)) or not last < key[
+                "time"
+            ] <= state.get("duration", 0):
+                raise ValueError(f'{prop} at {key["time"]} ms')
+            last = key["time"]
+
+
+def compile_cursor(doc):
     validate("motion", doc)
     effects = doc.get("effects", [])
     for kind, prop, default, limit in [("particles", "count", 24, 256), ("trail", "length", 16, 128)]:
@@ -108,20 +125,7 @@ def compile_motion(doc):
                 "inherit" in state and name != "drag"
             ):
                 raise ValueError(name + ": invalid loop or inheritance")
-            for prop, keys in state.get("tracks", {}).items():
-                last = -1
-                for key in keys:
-                    v = key["value"]
-                    valid = (
-                        isinstance(v, str) and v.startswith("#")
-                        if prop == "color"
-                        else isinstance(v, (int, float)) and LIMITS[prop][0] <= v <= LIMITS[prop][1]
-                    )
-                    if not (valid or (v == "current" and key["time"] == 0)) or not last < key[
-                        "time"
-                    ] <= state.get("duration", 0):
-                        raise ValueError(f'{button}.{name}.{prop} at {key["time"]} ms')
-                    last = key["time"]
+            check_tracks(state)
         enabled = any(mask & (1 if b == "left" else 2) for b in doc.get("buttons", ["left", "right"]))
         neutral = dict(DEFAULT, color=doc.get("color", "#FF66AA"))
         prev = neutral
@@ -149,3 +153,122 @@ def compile_motion(doc):
             if name != "drag":
                 prev = frames[-1]
     return bytes(profile), timeline
+
+
+def prepare(doc):
+    """Resolve editor flags once. Never mutate the source document on import."""
+    if isinstance(doc, dict) and "cursorIndex" in doc:
+        raise ValueError("cursorIndex is reserved for compiled previews")
+    if not isinstance(doc, dict) or doc.get("version") != 2:
+        return doc
+    validate("motion", doc)
+    cursors = [x for x in doc["layers"] if x["type"] == "cursor"]
+    effects = [x for x in doc["layers"] if x["type"] != "cursor"]
+    if len(cursors) > 1 or len(effects) > 8:
+        raise ValueError("At most one cursor and eight effect layers")
+    if sum(len(x.get("textures", [])) for x in effects) > 32:
+        raise ValueError("Sprite frame budget exceeded")
+    result = dict(version=1, states={}, **{k: doc[k] for k in ("name", "color", "buttons") if k in doc})
+    for layer in cursors:
+        if not layer.get("hidden"):
+            result.update(states=layer["states"], branches=layer.get("branches", {}))
+    resolved = []
+    order = None
+    for layer in doc["layers"]:
+        if layer["type"] == "cursor":
+            order = len(resolved)
+            continue
+        if layer.get("hidden"):
+            continue
+        fx = dict(layer)
+        fx.setdefault("duration", 500)
+        fx.setdefault("trigger", "drag" if fx["type"] == "trail" else "press")
+        fx.setdefault("delay", 0)
+        fx.setdefault("buttons", ["left", "right", "both"])
+        duration = fx["duration"]
+        # Validate key times, types and ranges with the same code as cursor tracks.
+        state = dict(duration=duration, tracks=fx.pop("tracks", {}))
+        check_tracks(state)
+        start = dict(
+            DEFAULT, color=fx.get("color", doc.get("color", "#FF66AA")), width=fx.get("width", 3)
+        )
+        state.update(
+            radius=fx.get("radius", 76), opacity=0, frame=max(0, len(fx.get("textures", [])) - 1)
+        )
+        fx["samples"] = [sample(state, start, i / 64) for i in range(65)]
+        resolved.append(fx)
+    return dict(result, effects=resolved, cursorIndex=len(resolved) if order is None else order)
+
+
+def compile_motion(doc):
+    return compile_prepared(prepare(doc))
+
+
+def compile_prepared(doc):
+    if "cursorIndex" not in doc:
+        return compile_cursor(doc)
+    cursor = {k: v for k, v in doc.items() if k not in ("cursorIndex", "effects")}
+    # Reuse v1 aggregate budgets without passing v2-only keys to its validator.
+    cursor["version"] = 1
+    cursor["effects"] = [
+        {k: v for k, v in fx.items() if k in ("type", "count", "length", "textures")}
+        for fx in doc["effects"]
+    ]
+    return compile_cursor(cursor)
+
+
+def windows_profile(base, timeline, prepared, texture):
+    """MOT2 = MOT1 projection + sampled transforms + bounded RGBA atlas."""
+    if "cursorIndex" not in prepared:
+        return base
+
+    def frame(f):
+        return struct.pack(
+            "<5h8B",
+            *(round(f[k]) for k in ("x", "y", "rotation", "radius", "width")),
+            round(f["scale"] * 100),
+            round(f["opacity"] * 255),
+            *bytes.fromhex(f["color"][1:]),
+            round(f["frame"]),
+            round(f["tint"] * 255),
+            0,
+        )
+
+    layers = prepared["effects"]
+    atlas = []
+    body = bytearray()
+    for branch in ("left", "right", "both"):
+        for phase in PHASES:
+            for f in timeline[branch][phase]["frames"]:
+                body.extend(frame(f))
+    for fx in layers:
+        paths = fx.get("textures", [])
+        buttons = sum(
+            bit for key, bit in [("left", 1), ("right", 2), ("both", 4)] if key in fx["buttons"]
+        )
+        body.extend(
+            struct.pack(
+                "<4B5H2B",
+                ("ripple", "particles", "trail", "sprite").index(fx["type"]),
+                (*PHASES, "idle", "cancel").index(fx["trigger"]),
+                buttons,
+                len(paths),
+                fx["delay"],
+                fx["duration"],
+                fx.get("count", 24),
+                fx.get("length", 16),
+                fx.get("seed", 7),
+                len(atlas),
+                0,
+            )
+        )
+        for f in fx["samples"]:
+            body.extend(frame(f))
+        atlas.extend(texture(path) for path in paths)
+    return (
+        b"MOT2"
+        + base
+        + bytes([len(layers), prepared["cursorIndex"], len(atlas), 0])
+        + body
+        + b"".join(atlas)
+    )

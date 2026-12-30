@@ -2,6 +2,7 @@
 """One unprivileged controller per session bus. Never launch a compositor."""
 import subprocess as sp
 from gi.repository import Gio, GLib
+from backend import resume, restore, suspend
 from backend import NAME, PATH, API, XML, change, status, MOTION_XML, get_profile, set_profile
 
 
@@ -19,10 +20,12 @@ def handle(connection, sender, path, interface, method, args, reply):
             reply.return_value(None)
         elif method == 'SetEnabled':
             change(connection, args.unpack()[0])
+            resume.unlink(missing_ok=True)
             snapshot = mapping(status(connection))
             connection.emit_signal(None, PATH, API, 'StatusChanged', snapshot)
             reply.return_value(GLib.Variant('(b)', (True,)))
         elif method == 'Quit':
+            suspend(connection)
             reply.return_value(None)
             GLib.idle_add(loop.quit)
         else:
@@ -38,6 +41,10 @@ if __name__ == '__main__':
     bus.register_object(PATH, interface, handle, None, None)
     motion = Gio.DBusNodeInfo.new_for_xml(MOTION_XML).interfaces[0]
     bus.register_object(PATH, motion, handle, None, None)
+    def acquired(connection, name):
+        if restore(connection):
+            GLib.timeout_add_seconds(3, restore, connection)
+
     owner = Gio.bus_own_name_on_connection(bus, NAME, Gio.BusNameOwnerFlags.DO_NOT_QUEUE,
-                                            None, lambda *_: loop.quit())
+                                            acquired, lambda *_: loop.quit())
     loop.run()

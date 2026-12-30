@@ -6,7 +6,7 @@ Mochira manages the bundled cursor theme and native click feedback. The UI rende
 
 Use Flutter stable 3.32.8, Python 3.10+, Pillow and the [platform prerequisites](../../docs/en/README.md). Run these commands from the repository root.
 
-    python3 scripts/build.py desktop --version 0.2.0
+    python3 scripts/build.py desktop --version 0.3.0
     cd apps/mochira
     flutter analyze
     flutter test
@@ -19,7 +19,7 @@ The desktop build generates local assets and native runner icons before invoking
 
 ## Control and recovery
 
-The native controllers report protocol version 1. Windows uses a local named pipe restricted to the login SID and session. macOS uses a user-only Unix socket with peer checks. Requests contain v, id, op and optional args. Errors and operation results are correlated by id. The UI reads back effective state after changes and refreshes while open. Windows supports enabling the original feedback renderer. macOS also exposes its modes, speed, color and intensity.
+The Flutter AnimationService interface wraps start, stop, restart, login startup, state, capability discovery, profile activation, reset and a 30-second trial. Status separates the requested preference from effective feedback. Controllers retain status protocol 1. Windows and Linux expose serviceVersion 2. Windows uses a local named pipe restricted to the login SID and session. macOS uses a user-only Unix socket with peer checks. Requests contain v, id, op and optional args. Errors and operation results are correlated by id. The UI reads back effective state after changes and refreshes while open. Windows runs a per-user background process with no tray icon or menu. The service uses Raw Input with a polling fallback. It draws a transparent overlay and supports both MOT1 and MOT2. macOS also exposes its modes, speed, color and intensity.
 
 On Linux, install the exact matching [compositor package and tools](../../docs/en/README.md) independently. Rebuild older patches to get the new control interface. Log in again after installation, or reboot for Xorg. Never downgrade system packages. The app never runs sudo or changes a display manager. Start the controller in the Services page or run the **mochirad** executable in the graphical login. Use the packaged CLI in that same session.
 
@@ -28,7 +28,7 @@ On Linux, install the exact matching [compositor package and tools](../../docs/e
     mochiractl disable
     mochiractl enable
 
-The session bus name is io.github.dm192.Mochira, object /io/github/dm192/Mochira/Feedback, interface io.github.dm192.Mochira.Feedback1. GetStatus and GetCapabilities return a{sv}. SetEnabled(b) returns a success boolean or a D-Bus error. StatusChanged carries the confirmed state. Quit stops the controller. Stopping the controller leaves compositor feedback unchanged. Disable feedback explicitly before stopping if desired.
+The session bus name is io.github.dm192.Mochira, object /io/github/dm192/Mochira/Feedback, interface io.github.dm192.Mochira.Feedback1. GetStatus and GetCapabilities return a{sv}. SetEnabled(b) returns a success boolean or a D-Bus error. StatusChanged carries the confirmed state. Quit pauses active feedback before exiting. A per-backend resume marker lets the next service instance restore that preference when the compositor is available. An explicit disable clears this intent. A crash or forced termination can leave the compositor running independently.
 
 The controller distinguishes package compatibility, installation, runtime acknowledgement and enabled state. Mutter and KWin observe per-user disable markers separately from the existing login activation flags. Xorg uses a session selection owner. XWayland follows its Wayland host. The existing scripts remain responsible for rollback. Disabling feedback alone does not unload the patched library or switch KWin back to hardware cursors.
 

@@ -89,7 +89,7 @@
   "addFrame": "添加帧",
   "texture": "贴图",
   "template": "模板",
-  "trialHint": "实验性功能 · 附加特效仅供预览，系统效果取决于平台。",
+  "trialHint": "实验性功能 · 实际效果取决于渲染后端。",
   "offline": "离线",
   "hotspot": "热点",
   "localOnly": "导入后可单独应用，应用会更改桌面设置。",
@@ -107,5 +107,10 @@
   "registerLink": "注册网页唤起",
   "removeLink": "取消网页唤起注册",
   "linkOn": "已注册网页唤起",
-  "linkOff": "已取消注册"
+  "linkOff": "已取消注册",
+  "backend": "渲染后端",
+  "layers": "Motion v2 · 图层",
+  "delay": "延迟 (ms)",
+  "overlayLayers": "Windows · 多层高亮，保留系统指针",
+  "linuxLayers": "Linux · 原生缩放与着色"
 }
