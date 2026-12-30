@@ -22,7 +22,7 @@ final class ThemeSession {
 
     init(points: Int, mode: AnimationMode = .highlight,
          status: @escaping (AnimationStatus) -> Void = { _ in },
-         executable: URL? = Bundle.main.executableURL,
+         executable: URL? = Bundle.main.executableURL, arguments: [String]? = nil,
          startTimeout: TimeInterval = 10, stopTimeout: TimeInterval = 5,
          completion: @escaping (Error?) -> Void) throws {
         self.completion = completion
@@ -34,7 +34,7 @@ final class ThemeSession {
             throw ThemeError.unavailable
         }
         process.executableURL = executable
-        process.arguments = ["--theme-session", String(points), mode.rawValue]
+        process.arguments = arguments ?? ["--theme-session", String(points), mode.rawValue]
         process.standardInput = input
         process.standardOutput = output
         process.terminationHandler = { [weak self] child in

@@ -22,13 +22,12 @@ final class AnimationTests: XCTestCase {
         XCTAssertEqual(AnimationMode.saved(nil, legacyShrink: false), .highlight)
         XCTAssertEqual(AnimationMode.saved(nil, legacyShrink: true), .automatic)
         XCTAssertEqual(AnimationMode.saved("image", legacyShrink: false), .image)
-        XCTAssertEqual(AnimationMode.automatic.route(theme: true, native: false, verifiedImage: false), .highlight)
-        XCTAssertEqual(AnimationMode.automatic.route(theme: true, native: true, verifiedImage: true), .native)
-        XCTAssertEqual(AnimationMode.native.route(theme: false, native: true, verifiedImage: false), .native)
-        XCTAssertEqual(AnimationMode.native.route(theme: true, native: false, verifiedImage: true), .image)
-        XCTAssertEqual(AnimationMode.image.route(theme: false, native: true, verifiedImage: true), .highlight)
-        XCTAssertEqual(AnimationMode.image.route(theme: true, native: false, verifiedImage: false), .image)
-        XCTAssertEqual(AnimationMode.highlight.route(theme: true, native: true, verifiedImage: true), .highlight)
+        XCTAssertEqual(AnimationMode.saved("native", legacyShrink: false), .automatic)
+        XCTAssertEqual(AnimationMode.allCases.map { $0.rawValue }, ["automatic", "compensated", "image", "highlight"])
+        XCTAssertEqual(AnimationMode.automatic.route(theme: true), .highlight)
+        XCTAssertEqual(AnimationMode.image.route(theme: false), .highlight)
+        XCTAssertEqual(AnimationMode.image.route(theme: true), .image)
+        XCTAssertEqual(AnimationMode.highlight.route(theme: true), .highlight)
     }
 
     func testPressHoldReboundAndRelease() throws {
@@ -81,5 +80,52 @@ final class AnimationTests: XCTestCase {
         XCTAssertThrowsError(try active.apply(90))
         XCTAssertEqual(scale, 1.5)
         XCTAssertTrue(active.stopped)
+    }
+}
+
+extension AnimationTests {
+    func testFeedbackToggleKeepsCompensationSession() {
+        for feedback in [true, false, true] {
+            XCTAssertEqual(AnimationMode.compensated.sessionMode(theme: true, feedback: feedback), .compensated)
+        }
+        XCTAssertEqual(AnimationMode.image.sessionMode(theme: true, feedback: false), .highlight)
+        XCTAssertEqual(AnimationMode.compensated.sessionMode(theme: false, feedback: false), .highlight)
+    }
+
+    func testCompensationIsOptInAndRequiresTheme() throws {
+        XCTAssertEqual(AnimationMode.compensated.route(theme: false), .highlight)
+        XCTAssertEqual(AnimationMode.compensated.route(theme: true), .compensated)
+        XCTAssertThrowsError(try session().compensate(100, matched: true))
+        XCTAssertTrue(writes.isEmpty)
+    }
+
+    func testCompensatedPressReboundAndLeavingTheme() throws {
+        scale = 1
+        let active = try session(.float32)
+        for percent in [100, 99, 95, 90, 90, 105, 100] {
+            try active.compensate(percent, matched: true)
+            XCTAssertEqual(scale * 0.9, Double(percent) / 100, accuracy: 0.000001)
+            XCTAssertGreaterThanOrEqual(scale, 1)
+        }
+        try active.compensate(100, matched: false)
+        XCTAssertEqual(scale, 1)
+        XCTAssertEqual(writes.count, 7)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        try active.compensate(100, matched: true)
+        try active.restore()
+        XCTAssertEqual(scale, 1)
+    }
+
+    func testCompensatedRecoveryAndExternalChange() throws {
+        scale = 1
+        try session(.float32).compensate(105, matched: true)
+        XCTAssertGreaterThan(scale, 1.16)
+        let next = try session(.float32)
+        XCTAssertEqual(scale, 1)
+        try next.compensate(100, matched: true)
+        scale = 1.75
+        XCTAssertThrowsError(try next.compensate(90, matched: true))
+        try next.restore()
+        XCTAssertEqual(scale, 1.75)
     }
 }

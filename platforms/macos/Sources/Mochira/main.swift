@@ -132,7 +132,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             monitors.removeAll()
             stopAnimation()
             if prefs.feedback { start() }
-            refreshTheme()
+            // End any press at 100% but keep the same theme and helper alive.
+            if theme == nil || !prefs.theme || prefs.animationMode != .compensated {
+                refreshTheme()
+            }
         case "speed": stopAnimation()
         case "language": settings?.title = prefs.text("settings")
         default: return
@@ -148,19 +151,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         guard !quitting, !suspended else { return }
-        let mode = prefs.feedback ? prefs.animationMode : .highlight
-        let support = AnimationSupport.current
-        let route = mode.route(theme: prefs.theme, native: support.native != nil,
-                               verifiedImage: support.image)
+        let mode = prefs.animationMode.sessionMode(theme: prefs.theme, feedback: prefs.feedback)
         prefs.animationStatus = .highlight
         let pending = try? SessionLock.supportDirectory().appendingPathComponent(NativeScale.journal)
-        let recover = support.native != nil && pending.map { FileManager.default.fileExists(atPath: $0.path) } == true
-        guard prefs.theme || route == .native || recover else { return }
+        let recover = AnimationSupport.compensationABI != nil && pending.map { FileManager.default.fileExists(atPath: $0.path) } == true
+        guard prefs.theme || recover else { return }
         do {
             theme = try ThemeSession(points: prefs.theme ? prefs.size : 0, mode: mode,
                                      status: { [weak self] state in
-                self?.prefs.animationStatus = state
-                self?.themeReady = self?.prefs.theme == true
+                guard let self else { return }
+                prefs.animationStatus = state
+                themeReady = prefs.theme
+                // Ask AppKit to re-evaluate our settings controls after the
+                // theme switches, leaving other applications in control.
+                if state == .matching, let window = settings, window.isKeyWindow,
+                   let view = window.contentView {
+                    window.invalidateCursorRects(for: view)
+                }
             }) { [weak self] error in
                 guard let self else { return }
                 self.theme = nil
@@ -194,7 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return item
         }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        menu.addItem(withTitle: "Mochira " + version + " · " + prefs.text("macExperimental"),
+        menu.addItem(withTitle: "Mochira " + version,
                      action: nil, keyEquivalent: "")
         if DesktopService.active {
             _ = add("settings", #selector(openDesktop), ",")
@@ -300,7 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     defer { try? file.close() }
                     if let data = try? file.read(upToCount: 3953), data.count == 3952 {
                         scriptedGesture = data.withUnsafeBytes {
-                            loadMotion(&motion, $0.baseAddress!, data.count) != 0
+                            loadMotion(&self.motion, $0.baseAddress!, data.count) != 0
                         }
                     }
                 }
@@ -337,7 +344,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             : advance(&pulse, buttons == 0 ? 0 : 1, now)
         guard active != 0 else { stopAnimation(); return }
         switch prefs.animationStatus {
-        case .native, .image, .unmatched: theme?.scale(min(105, max(90, Int((pulse.scale * 100).rounded()))))
+        case .compensated, .image, .unmatched, .matching: theme?.scale(min(105, max(90, Int((pulse.scale * 100).rounded()))))
         case .highlight, .failed: break
         }
         var effect = pulse
@@ -345,7 +352,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // highlight aligned instead of scaling its outline a second time.
         effect.scale = 1
         effect.light *= prefs.intensity
-        overlay.display(&effect, rgb: scriptedGesture ? Int(motion.rgb) : prefs.rgb)
+        let factor = prefs.animationStatus == .compensated ? (pulse.scale * 100).rounded() / 90 : 1
+        overlay.display(&effect, rgb: scriptedGesture ? Int(motion.rgb) : prefs.rgb, factor: factor)
     }
 
     private func stopAnimation() {

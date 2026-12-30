@@ -18,19 +18,21 @@ final class Overlay: NSPanel {
         level = .screenSaver
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
         animationBehavior = .none
+        picture.imageScaling = .scaleAxesIndependently
         contentView = picture
     }
 
-    func display(_ pulse: inout Pulse, rgb: Int) {
+    func display(_ pulse: inout Pulse, rgb: Int, factor: CGFloat) {
         guard let cursor = NSCursor.currentSystem, mask.update(cursor),
               let image = mask.frame(&pulse, rgb: rgb) else {
             orderOut(nil)
             return
         }
         let point = NSEvent.mouseLocation
-        let origin = NSPoint(x: point.x + mask.offset.x, y: point.y + mask.offset.y)
+        let origin = NSPoint(x: point.x + mask.offset.x * factor, y: point.y + mask.offset.y * factor)
         picture.image = image
-        setFrame(NSRect(origin: origin, size: mask.size), display: true)
+        let size = NSSize(width: mask.size.width * factor, height: mask.size.height * factor)
+        setFrame(NSRect(origin: origin, size: size), display: true)
         if !isVisible { orderFrontRegardless() }
     }
 }

@@ -12,7 +12,7 @@ class AppDelegate: FlutterAppDelegate, FlutterAppLifecycleDelegate {
     addApplicationLifecycleDelegate(self)
   }
 
-  func handleOpenURLs(_ urls: [URL]) -> Bool {
+  func handleOpen(_ urls: [URL]) -> Bool {
     guard urls.count == 1, let link = urls.first?.absoluteString,
           link.hasPrefix("mochira://"), link.utf8.count <= 2048 else { return false }
     if Self.ready {

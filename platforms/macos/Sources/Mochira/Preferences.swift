@@ -14,19 +14,15 @@ final class Preferences: ObservableObject {
     }
     @Published var animationStatus: AnimationStatus = .highlight
 
-    var statusText: String {
+    private var statusText: String {
         if !feedback { return text("animationOff") }
         switch animationStatus {
-        case .native: return text("native")
+        case .compensated: return text("compensated")
         case .image: return text("image")
-        case .unmatched: return text("animationUnmatched")
-        case .failed: return text("animationFailed")
-        case .highlight:
-            if animationMode == .highlight { return text("highlight") }
-            if animationMode == .image { return text(theme ? "animationWaiting" : "animationNeedsTheme") }
-            return text("animationUnverified")
+        case .matching, .unmatched, .failed, .highlight: return text("highlight")
         }
     }
+
     @Published var size = 24 { didSet { save("size", size) } }
     @Published var intensity = 1.0 { didSet { save("intensity", intensity) } }
     @Published var speed = 1.0 { didSet { save("speed", speed) } }
@@ -110,7 +106,7 @@ struct PreferencesView: View {
                     .background(prefs.color.opacity(preview ? prefs.intensity : 0)
                         .mask(Image(nsImage: image).resizable()))
                     .frame(width: size, height: size)
-                    .scaleEffect(preview && [.image, .native].contains(prefs.animationStatus) ? 0.9 : 1)
+                    .scaleEffect(preview && [.image, .compensated].contains(prefs.animationStatus) ? 0.9 : 1)
             }
         }.frame(width: 52, height: 56)
     }
@@ -119,9 +115,6 @@ struct PreferencesView: View {
         Form {
             Section {
                 Toggle(prefs.text("cursors"), isOn: $prefs.theme)
-                Text(prefs.text("macThemeHint"))
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
                 Picker(prefs.text("size"), selection: $prefs.size) {
                     ForEach(Preferences.sizes, id: \.self) { size in
                         Text(String(size)).tag(size)
@@ -148,9 +141,6 @@ struct PreferencesView: View {
                             Text(prefs.text(mode.rawValue)).tag(mode)
                         }
                     }
-                    Text(prefs.text("animationActive") + " · " + prefs.statusText)
-                        .font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                     ColorPicker(prefs.text("color"), selection: $prefs.color, supportsOpacity: false)
                     LabeledContent(prefs.text("intensity")) {
                         Slider(value: $prefs.intensity, in: 0...1, step: 0.05).frame(width: 175)
@@ -170,6 +160,6 @@ struct PreferencesView: View {
                 }
                 Toggle(prefs.text("start"), isOn: Binding(get: { prefs.login }, set: setLogin))
             }
-        }.formStyle(.grouped).frame(width: 510, height: 660)
+        }.formStyle(.grouped).frame(width: 510, height: 550)
     }
 }
