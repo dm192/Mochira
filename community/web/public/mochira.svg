@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>Mochira · Fold — Malsa and contributors, CC BY-NC-SA 4.0</title>
+  <defs>
+    <linearGradient id="wing" gradientUnits="userSpaceOnUse" x1="11" y1="12" x2="86" y2="83">
+      <stop stop-color="#ffbd90"/>
+      <stop offset=".28" stop-color="#ff98a7"/>
+      <stop offset=".69" stop-color="#ff6096"/>
+      <stop offset="1" stop-color="#ff308b"/>
+    </linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="58" y1="65" x2="65" y2="114">
+      <stop stop-color="#b21668"/>
+      <stop offset=".45" stop-color="#ed378a"/>
+      <stop offset="1" stop-color="#ff93bc"/>
+    </linearGradient>
+    <linearGradient id="tail" gradientUnits="userSpaceOnUse" x1="69" y1="69" x2="106" y2="114">
+      <stop stop-color="#6217a7"/>
+      <stop offset=".46" stop-color="#9945fc"/>
+      <stop offset="1" stop-color="#da97ff"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#tail)" d="M48 59C72 51 92 67 98 84Q104 104 119 109C92 120 67 104 52 84Z"/>
+  <path fill="url(#fold)" d="M10 21L102 60C71 57 63 106 49 116Q42 121 39 111Z"/>
+  <path fill="url(#wing)" d="M10 21C7 11 15 6 25 10C54 20 98 36 115 49C123 55 120 62 110 64C80 70 60 65 48 78Q42 85 39 111Z"/>
+  <path fill="#fff" opacity=".58" d="M10 21C7 11 15 6 25 10C54 20 98 36 115 49C94 37 52 23 25 13C15 10 10 14 10 21Z"/>
+  <path fill="#ffdaed" d="M39 111Q39 87 47 77C58 63 88 69 110 64C80 71 61 66 49 79Q43 86 39 111Z"/>
+</svg>

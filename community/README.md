@@ -13,7 +13,15 @@ docker compose up --build -d
 docker compose logs init worker
 ```
 
-Use http://localhost:8080 with separate browser profiles for Demo creator and Demo reviewer. Demo roles are available to everyone in development when MOCK_LOGIN is enabled. Keep this instance private. Build a [sample](../motion/README.md), upload it and confirm distribution rights. Refresh My releases after validation. Submit the draft. Review the animation, credits, terms and version in the review queue, then approve or reject. The creator cannot approve their own versions. Visit Explore signed out to verify download availability. Studio can submit directly and uses the browser for login. In demo mode desktop login uses the creator account.
+Use http://localhost:8080 with separate browser profiles and choose Demo creator and Demo reviewer in the login dialog. Demo roles are available to everyone in development when MOCK_LOGIN is enabled. Keep this instance private. Build a [sample](../motion/README.md), upload it and confirm distribution rights. The creator dashboard refreshes while packages are being checked. Submit the draft. Review the animation, credits, terms and version in the review queue, then approve or reject. The creator cannot approve their own versions. Visit Explore signed out to verify download availability. Studio can submit directly and uses the browser for login. In demo mode desktop login uses the creator account.
+
+### Using the site
+
+Explore supports search, sorting and category filters. Share a listing via `/works/<work-id>` or open its author via `/authors/<user-id>`. Click a version in the history to share that revision. Favorites live at `/favorites`. Language and light, dark or system appearance preferences stay in the browser.
+
+On a motion preview, press, hold, drag and release inside the canvas. With keyboard focus use Space. The browser plays the validated timeline, including decorative effects. Native services may display fewer effects. Older packages can lack individual cursor thumbnails until a new version is validated.
+
+Drag a .mochira file into the upload dialog at `/studio`, check its metadata and add release notes. The browser reads the manifest for convenience. The server validates the package before submission. Staff can filter pending or reported releases at `/review` and inspect the package alongside the queue.
 
 A publication can be featured or removed. Reports require a reason. Each accepted version is separately downloadable. The latest public version is selected by numeric version, so removing the newest version restores the previous listing. A rejected revision can be resubmitted unchanged. For changed files use a new version number. Shut down with `docker compose down`. Retain the volumes for the next run.
 
@@ -52,3 +60,6 @@ Run the API suite on Linux with libseccomp2, a Python virtual environment and `p
 [OpenAPI](openapi.json) lists endpoints. GET /auth/config sets the CSRF cookie for browser sessions. Supply X-CSRFToken on mutations. Desktop clients send an Authorization bearer header. POST works accepts a manifest, then POST works/{key}/versions accepts multipart fields file, permission=yes, version and optional notes. Poll versions/{pk} for draft status before submission. GET works accepts q, author, category, favorites, featured, sort and an offset in pages of 48 records. All writes require authentication.
 
 For a live integration check in a private demo stack, run `docker compose exec api python smoke.py`. This creates a uniquely named demo revision, exercises the desktop code exchange, submits and reviews the revision, verifies the anonymous download and removes the listing. The moderation audit remains in the test database.
+
+
+For the browser test, install Python Playwright alongside the [motion tooling](../motion/README.md) dependencies. Use system Chromium or run `python -m playwright install chromium`. With the local demo running, execute `python tests/ui.py` from this directory. The test uses isolated creator, reviewer and guest sessions to upload, publish, download, favorite, report and remove a unique work. It leaves the removed revision and audit entries in the demo database.

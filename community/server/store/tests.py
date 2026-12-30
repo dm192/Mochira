@@ -50,6 +50,7 @@ class Publication(TransactionTestCase):
             detail = creator.get(url).json()
             self.assertEqual(detail["state"], "draft", detail.get("reason"))
             self.assertEqual(creator.post(url + "/submit").json()["state"], "pending")
+            self.assertEqual(creator.get("/api/v1/dashboard?queue=1").status_code, 403)
             User.objects.filter(username="github--1").update(is_staff=True)
             self.assertEqual(creator.post(review, dict(decision="approve")).status_code, 403)
             self.assertEqual(staff.post(review, dict(decision="approve")).json()["state"], "published")
@@ -83,10 +84,13 @@ class Publication(TransactionTestCase):
             )
             self.assertEqual(self.client.get(latest).json()["version"], "1.0.0")
             self.assertEqual(creator.put("/api/v1/favorites/local.ripple").status_code, 200)
+            self.assertTrue(creator.get(works).json()[0]["saved"])
+            self.assertFalse(self.client.get(works).json()[0]["saved"])
+            self.assertIn("ripple", self.client.get(works).json()[0]["effects"])
+            self.assertEqual(creator.get("/api/v1/dashboard/stats").json()["stars"], 1)
+            self.assertEqual(staff.get("/api/v1/dashboard?queue=1&filter=pending").json(), [])
             self.assertEqual(
                 creator.post("/api/v1/reports", dict(version=v["id"], reason="test")).status_code, 200
             )
-            self.assertEqual(
-                staff.post(review, dict(decision="remove", reason="test")).status_code, 200
-            )
+            self.assertEqual(staff.post(review, dict(decision="remove", reason="test")).status_code, 200)
             self.assertEqual(self.client.get(url + "/download").status_code, 404)

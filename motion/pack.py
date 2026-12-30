@@ -206,7 +206,7 @@ def init(folder, template):
     (folder / "ATTRIBUTION.md").write_text("Mochira Motion template adapted by Creator.")
 
 
-def preview(file):
+def preview(file, *, role_thumbnails=False):
     m, files, doc, _, timeline = read(file)
     names = set(name for effect in doc.get("effects", []) for name in effect.get("textures", []))
     cover = None
@@ -219,6 +219,18 @@ def preview(file):
         image = picture(files[name])
         image.thumbnail((128, 128))
         images[name] = base64.b64encode(png(image)).decode()
+    if role_thumbnails:
+        # First frames only. Reserve the existing 4 MiB budget for playback.
+        remaining = (4 << 20) - sum(map(len, images.values()))
+        for role in m.get("cursor", {}).values():
+            name = role.get("image") or role.get("frames", [None])[0]
+            if name and name not in images:
+                image = picture(files[name])
+                image.thumbnail((64, 64))
+                encoded = base64.b64encode(png(image)).decode()
+                if len(encoded) <= remaining:
+                    images[name] = encoded
+                    remaining -= len(encoded)
     return dict(
         manifest=m,
         motion=doc,

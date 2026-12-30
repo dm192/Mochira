@@ -1,490 +1,481 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
-import { unzipSync, strFromU8 } from "fflate";
-const translations = {
-  en: "Explore|Saved|My releases|Review|Upload|Search community|All|Cursors|Motion|Bundles|Report|Approve|Reject|Remove|Feature|Submit|I own or have permission to distribute this work.|Download|Sign out|Reason|Latest|Popular|No results|Press, drag and release|Refresh|More",
-  "zh-CN":
-    "探索|收藏|我的作品|审核|上传|搜索社区|全部|指针|动画|组合包|举报|批准|拒绝|下架|精选|提交审核|我拥有或已获得此作品的分发许可。|下载|退出|原因|最新|热门|暂无作品|按下、拖动并松开|刷新|更多",
-  "zh-TW":
-    "探索|收藏|我的作品|審核|上傳|搜尋社群|全部|游標|動畫|組合包|檢舉|核准|拒絕|下架|精選|提交審核|我擁有或已取得此作品的散布許可。|下載|登出|原因|最新|熱門|暫無作品|按下、拖曳並放開|重新整理|更多",
-  ja: "探す|お気に入り|自分の作品|審査|アップロード|検索|すべて|カーソル|モーション|セット|報告|承認|却下|非公開|おすすめ|申請|配布の権利があります。|ダウンロード|ログアウト|理由|最新|人気|作品なし|押す・ドラッグ・離す|更新|もっと",
-  ko: "탐색|즐겨찾기|내 작품|검토|업로드|검색|전체|커서|모션|세트|신고|승인|거절|내리기|추천|제출|배포 권한이 있습니다.|다운로드|로그아웃|사유|최신|인기|작품 없음|누르고 끌고 놓기|새로 고침|더 보기",
-};
-type Item = {
-  id: number;
-  owner: number;
-  author: string;
-  work: string;
-  name: string;
-  category: string;
-  version: string;
-  state: string;
-  thumbnail: string;
-  notes: string;
-  reason: string;
-  reports?: string[];
-  sha256: string;
-  preview?: any;
-  stars: number;
-  downloads: number;
-  featured: boolean;
-};
-type Account = {
-  name?: string;
-  id?: number;
-  staff?: boolean;
-  favorites?: string[];
-};
-const api = "/api/v1/";
-async function call(path: string, method = "GET", body?: any) {
-  const form = body instanceof FormData;
-  const r = await fetch(api + path, {
-    method,
-    headers: {
-      "X-CSRFToken":
-        document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)?.[1] || "",
-      ...(form ? {} : { "Content-Type": "application/json" }),
-    },
-    body: form ? body : JSON.stringify(body),
-    cache: "no-store",
-  });
-  if (!r.ok) throw Error(r.status + " " + (await r.text()).slice(0, 200));
-  return r.json();
-}
-function Stage({ data }: { data: any }) {
-  const icon = useRef<HTMLDivElement>(null),
-    ring = useRef<HTMLDivElement>(null);
-  const current = useRef({ phase: "idle", start: 0, button: "left" });
-  const item = data.manifest.cursor?.default;
-  const image = data.images[item?.image || item?.frames?.[0]];
-  useEffect(() => {
-    let raf = 0;
-    function tick(t: number) {
-      const s = current.current,
-        track = data.timeline[s.button][s.phase];
-      let p = Math.max(0, (t - s.start) / Math.max(1, track.duration));
-      if (track.loop === 0 || p < track.loop) p %= 1;
-      else p = 1;
-      const f = track.frames[Math.round(p * 64)];
-      if (icon.current && ring.current) {
-        icon.current.style.transform =
-          "scale(" + f.scale + ") rotate(" + f.rotation + "deg)";
-        icon.current.style.color = f.tint > 0.4 ? f.color : "#37265d";
-        ring.current.style.cssText =
-          "position:absolute;border:3px solid " +
-          f.color +
-          ";border-radius:100%;width:110px;height:110px;opacity:" +
-          (s.phase === "press" ? 1 - p : 0) +
-          ";transform:scale(" +
-          p +
-          ")";
-      }
-      if (p === 1 && s.phase === "press") {
-        s.phase = "hold";
-        s.start = t;
-      }
-      raf = requestAnimationFrame(tick);
-    }
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [data]);
-  return (
-    <div
-      className="stage"
-      onContextMenu={(e) => e.preventDefault()}
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        current.current = {
-          phase: "press",
-          button: e.buttons === 2 ? "right" : "left",
-          start: performance.now(),
-        };
-      }}
-      onPointerMove={(e) => {
-        if (e.buttons && current.current.phase !== "drag") {
-          current.current.phase = "drag";
-          current.current.start = performance.now();
-        }
-      }}
-      onLostPointerCapture={() => {
-        current.current.phase = "release";
-        current.current.start = performance.now();
-      }}
-    >
-      {data.motion.effects?.some((x: any) => x.type === "ripple") && (
-        <div ref={ring} />
-      )}
-      <div className="text-6xl select-none" ref={icon}>
-        {image ? (
-          <img
-            width="72"
-            draggable={false}
-            alt=""
-            src={"data:image/png;base64," + image}
-          />
-        ) : (
-          "➤"
-        )}
-      </div>
-    </div>
-  );
-}
+import { useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  ChevronRight,
+  ChevronLeft,
+  Search,
+  Globe2,
+  Sun,
+  Moon,
+  Monitor,
+  UserRound,
+  Heart,
+  Upload,
+  Compass,
+  ShieldCheck,
+  PackageOpen,
+  CheckCircle2,
+} from "lucide-react";
+import { Account, call, Item, Stats } from "./api";
+import { languages, Lang, translator } from "./language";
+import { Details } from "./detail";
+import { Upload as UploadForm, Modal } from "./dialogs";
+import { Dashboard } from "./dashboard";
+import { Catalog, Featured } from "./catalog";
+
+type Result = { rows: Item[]; picks?: Item[]; detail?: Item; stats?: Stats };
+type Decision = { item: Item; key: string };
+const modes = { light: Sun, dark: Moon, system: Monitor };
+
 export default function Page() {
-  const [lang, L] = useState("en"),
-    [me, M] = useState<Account>({}),
-    [demo, D] = useState(false),
-    [rows, R] = useState<Item[]>([]),
-    [item, I] = useState<Item>(),
-    [versions, V] = useState<Item[]>([]),
-    [tab, T] = useState(0),
-    [filter, F] = useState(""),
-    [error, E] = useState(""),
-    [author, A] = useState(""),
-    [offset, O] = useState(0);
-  const t = translations[lang as keyof typeof translations].split("|");
-  async function run(fn: () => Promise<void>) {
-    try {
-      E("");
-      await fn();
-    } catch (e) {
-      E(String(e));
-    }
-  }
-  async function reload() {
-    const account = await call("me");
-    M(account);
-    R(
-      await call(
-        tab > 1
-          ? "dashboard?queue=" + (tab === 3 ? "1" : "")
-          : "works?" +
-              filter +
-              "&offset=" +
-              offset +
-              (tab === 1 ? "&favorites=1" : ""),
-      ),
-    );
-  }
+  const [lang, language] = useState<Lang>("en"),
+    [mode, theme] = useState("system");
+  const [route, navigate] = useState(""),
+    [change, refresh] = useState(0);
+  const [me, account] = useState<Account>({}),
+    [demo, demos] = useState(false);
+  const [result, show] = useState<Result>(),
+    [error, fail] = useState(""),
+    [notice, tell] = useState("");
+  const [dialog, open] = useState(""),
+    [decision, ask] = useState<Decision>(),
+    [busy, lock] = useState(false);
+  const url = new URL(route || "/", "https://local.invalid"),
+    params = url.searchParams;
+  const [, section, id] = url.pathname.split("/");
+  const review = section === "review",
+    dashboard = review || section === "studio",
+    saved = section === "favorites";
+  const offset = Number(params.get("offset")) || 0,
+    limit = dashboard ? 100 : 48;
+  const t = translator(lang);
   useEffect(() => {
+    const locale = localStorage.getItem("language") || navigator.language;
+    language(
+      (Object.keys(languages).find((k) => locale.startsWith(k)) as Lang) ||
+        (locale.startsWith("zh") ? "zh-CN" : "en"),
+    );
+    const preference = localStorage.getItem("theme");
+    if (preference && Object.hasOwn(modes, preference)) theme(preference);
+    const sync = () => navigate(location.href);
+    sync();
+    window.addEventListener("popstate", sync);
     fetch("/auth/config")
       .then((r) => r.json())
-      .then((x) => D(x.demo))
-      .catch((e) => E(String(e)));
-    L(
-      Object.keys(translations).find((x) => navigator.language.startsWith(x)) ||
-        "en",
-    );
+      .then((x) => demos(x.demo))
+      .catch(() => {});
+    return () => window.removeEventListener("popstate", sync);
   }, []);
   useEffect(() => {
     document.documentElement.lang = lang;
-  }, [lang]);
+    document.documentElement.dataset.theme = mode;
+  }, [lang, mode]);
   useEffect(() => {
-    run(reload);
-  }, [tab, filter, offset]);
-  function go(n: number, f = "", name = "") {
-    I(undefined);
-    A(name);
-    T(n);
-    O(0);
-    F(f);
+    if (!notice) return;
+    const timer = setTimeout(() => tell(""), 3400);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    if (!route) return;
+    const ctrl = new AbortController();
+    const get = <T,>(key: string) => call<T>(key, "GET", undefined, ctrl.signal);
+    fail("");
+    async function fetchPage(): Promise<Result> {
+      const user = await get<Account>("me");
+      if (ctrl.signal.aborted) throw Error();
+      account(user);
+      if (dashboard) {
+        if (!user.id || (review && !user.staff)) throw Error("denied");
+        const query = new URLSearchParams({ offset: String(offset) });
+        if (review) query.set("queue", "1");
+        if (params.get("filter")) query.set("filter", params.get("filter")!);
+        const [rows, stats] = await Promise.all([
+          get<Item[]>("dashboard?" + query),
+          review ? undefined : get<Stats>("dashboard/stats"),
+        ]);
+        return { rows, stats };
+      }
+      if (section === "works") {
+        if (!/^[a-z0-9.-]+$/.test(id)) throw Error("missing");
+        const v = params.get("version");
+        const [detail, rows] = await Promise.all([
+          get<Item>(v && /^[0-9]+$/.test(v) ? "versions/" + v : "works/" + id),
+          get<Item[]>("works/" + id + "/versions"),
+        ]);
+        if (detail.work !== id || detail.state !== "published") throw Error("missing");
+        return { detail, rows };
+      }
+      const query = new URLSearchParams();
+      for (const k of ["q", "category", "sort", "offset"])
+        if (params.get(k)) query.set(k, params.get(k)!);
+      if (section === "authors") query.set("author", id);
+      if (saved) query.set("favorites", "1");
+      const rows = await get<Item[]>("works?" + query);
+      const picks =
+        section === "" && !query.has("category") && !query.has("q") && !offset
+          ? rows.filter((x) => x.featured)
+          : [];
+      if (!section && !query.has("category") && !query.has("q") && !offset && rows.length === 48)
+        return { rows, picks: await get<Item[]>("works?featured=1") };
+      return { rows, picks };
+    }
+    fetchPage()
+      .then((data) => {
+        if (!ctrl.signal.aborted) show(data);
+      })
+      .catch((e) => {
+        if (!ctrl.signal.aborted) fail(e.message);
+      });
+    return () => ctrl.abort();
+  }, [route, change]);
+  const reload = () => refresh((n) => n + 1);
+  useEffect(() => {
+    if (!dashboard || !result?.rows.some((x) => x.state === "checking")) return;
+    const timer = setTimeout(reload, 3000);
+    return () => clearTimeout(timer);
+  }, [result, dashboard]);
+  function update(changes: Record<string, string>) {
+    params.delete("offset");
+    for (const [k, v] of Object.entries(changes))
+      if (v) params.set(k, v);
+      else params.delete(k);
+    history.pushState({}, "", url.pathname + url.search);
+    navigate(location.href);
   }
-  async function open(x: Item) {
-    const detail = await call("versions/" + x.id);
-    V(await call("works/" + x.work + "/versions"));
-    I({ ...x, ...detail });
+  function close() {
+    open("");
+    ask(undefined);
   }
-  async function upload(file: File) {
-    if (file.size > 50 * 1024 * 1024) throw Error("50 MiB");
-    const z = unzipSync(new Uint8Array(await file.arrayBuffer()), {
-      filter: (x) => x.name === "manifest.json" && x.originalSize <= 524288,
-    });
-    const m = JSON.parse(strFromU8(z["manifest.json"]));
-    if (!confirm(t[16])) return;
-    await call("works", "POST", m);
-    const form = new FormData();
-    form.set("file", file);
-    form.set("permission", "yes");
-    form.set("version", m.version);
-    await call("works/" + m.id + "/versions", "POST", form);
-    go(2);
-    if (tab === 2) await reload();
+  function sign() {
+    open("login");
   }
-  const saved = me.favorites?.includes(item?.work || "");
+  function upload() {
+    if (!me.id) sign();
+    else open("upload");
+  }
+  async function run(task: () => Promise<void>) {
+    if (busy) return;
+    lock(true);
+    try {
+      await task();
+      close();
+      tell("done");
+      reload();
+    } catch (e) {
+      tell((e as Error).message);
+    } finally {
+      lock(false);
+    }
+  }
+  function save(x: Item) {
+    if (!me.id) return sign();
+    run(() => call("favorites/" + x.work, me.favorites?.includes(x.work) ? "DELETE" : "PUT"));
+  }
+  function decide(item: Item, key: string) {
+    ask({ item, key });
+    open("decision");
+  }
+  const actions = { me, t, lang, save, decide },
+    filter = { params, update };
+  const Mode = modes[mode as keyof typeof modes];
+  const links = [
+    ["", "explore", Compass],
+    ["favorites", "saved", Heart],
+    ["studio", "studio", Upload],
+    ...(me.staff ? [["review", "review", ShieldCheck] as const] : []),
+  ] as const;
+  const loginLinks = (
+    <>
+      <a className="primary" href="/auth/start">
+        GitHub · {t("login")}
+        <ChevronRight />
+      </a>
+      {demo && (
+        <>
+          <small>{t("demo")}</small>
+          <a className="soft" href="/auth/start?demo=creator">
+            {t("creator")}
+          </a>
+          <a className="soft" href="/auth/start?demo=reviewer">
+            {t("reviewer")}
+          </a>
+        </>
+      )}
+    </>
+  );
+  const empty = result && !result.rows.length;
+  const filtered = params.get("q") || params.get("category") || offset;
   return (
-    <main>
+    <>
       <header>
-        <b>✦ Mochira</b>
-        <select value={lang} onChange={(e) => L(e.target.value)}>
-          {Object.keys(translations).map((x) => (
-            <option key={x}>{x}</option>
-          ))}
-        </select>
-        {me.name ? (
-          <>
-            <label>
-              {t[4]}
-              <input
-                hidden
-                type="file"
-                accept=".mochira"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) run(() => upload(file));
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            <button
-              onClick={() =>
-                run(async () => {
-                  await call("me", "POST");
-                  location.assign("/");
-                })
-              }
-            >
-              {me.name} · {t[18]}
-            </button>
-          </>
-        ) : (
-          <a href="/auth/start">GitHub ↗</a>
-        )}
-        {demo && (
-          <>
-            <a href="/auth/start?demo=creator">Demo creator</a>
-            <a href="/auth/start?demo=reviewer">Demo reviewer</a>
-          </>
-        )}
-      </header>
-      <h1>{author || t[tab]}</h1>
-      <nav>
-        {t.slice(0, me.staff ? 4 : me.name ? 3 : 1).map((s, i) => (
-          <button
-            key={s}
-            className={i === tab ? "active" : ""}
-            onClick={() => go(i)}
-          >
-            {s}
-          </button>
-        ))}
-        <button onClick={() => run(reload)}>↻ {t[24]}</button>
-      </nav>
-      {tab < 2 && (
-        <form
-          key={filter}
-          onSubmit={(e) => {
-            e.preventDefault();
-            go(
-              tab,
-              new URLSearchParams(
-                new FormData(e.currentTarget) as any,
-              ).toString(),
-            );
-          }}
-        >
-          <input
-            className="grow"
-            placeholder={t[5]}
-            name="q"
-            defaultValue={new URLSearchParams(filter).get("q") || ""}
-          />
-          <select
-            name="category"
-            defaultValue={new URLSearchParams(filter).get("category") || ""}
-          >
-            {["", "cursor", "motion", "bundle"].map((x, i) => (
-              <option key={x} value={x}>
-                {t[i + 6]}
-              </option>
-            ))}
-          </select>
-          <select
-            name="sort"
-            defaultValue={new URLSearchParams(filter).get("sort") || ""}
-          >
-            <option value="">{t[20]}</option>
-            <option value="popular">{t[21]}</option>
-          </select>
-          <button className="active">{t[5]}</button>
-        </form>
-      )}
-      <section className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {rows.map((x) => (
-          <article key={x.id}>
-            <button onClick={() => run(() => open(x))}>
-              {x.thumbnail ? (
-                <img
-                  width={80}
-                  alt=""
-                  src={"data:image/png;base64," + x.thumbnail}
-                />
-              ) : (
-                <span className="text-5xl text-violet-700">
-                  {x.category === "motion" ? "◎" : "➤"}
-                </span>
-              )}
-            </button>
-            <h2>
-              {x.featured ? "★ " : ""}
-              {x.name || x.work}
-            </h2>
-            <small>
-              {x.category} · {x.version} · {x.state} {x.reason}
-            </small>
-            <footer>
-              <button onClick={() => go(0, "author=" + x.owner, x.author)}>
-                @{x.author}
-              </button>
-              {tab < 2 && (
-                <small>
-                  ♡ {x.stars}　↓ {x.downloads}
-                </small>
-              )}
-            </footer>
-          </article>
-        ))}
-      </section>
-      {!rows.length && <p>{t[22]}</p>}
-      {tab < 2 && (
-        <footer>
-          {offset > 0 && <button onClick={() => O(offset - 48)}>←</button>}
-          {rows.length === 48 && (
-            <button onClick={() => O(offset + 48)}>{t[25]} →</button>
-          )}
-        </footer>
-      )}
-      {item && (
-        <aside>
-          <button className="float-right" onClick={() => I(undefined)}>
-            ✕
-          </button>
-          <h2>
-            {item.name} · {item.version}
-          </h2>
-          <p>
-            {item.work} / {item.state}
-          </p>
-          {item.preview?.timeline && (
-            <>
-              <Stage key={item.id} data={item.preview} />
-              <small>{t[23]}</small>
-              <p>{item.preview.manifest.description?.[lang]}</p>
-              <details>
-                <summary>Manifest / Motion / License</summary>
-                <pre>
-                  {JSON.stringify(
-                    [item.preview.manifest, item.preview.motion],
-                    null,
-                    2,
-                  )}
-                  {"\n"}
-                  {item.preview.license}
-                  {"\n"}
-                  {item.preview.credits}
-                </pre>
-              </details>
-            </>
-          )}
-          <pre>
-            {item.notes} {item.reason} {item.reports?.join("\n")}
-          </pre>
-          <small>SHA-256 {item.sha256}</small>
+        <div className="container topbar">
+          <a className="logo" href="/">
+            <img src="/mochira.svg" width={37} alt="" />
+            Mochira
+          </a>
           <nav>
-            {versions.map((x) => (
-              <button key={x.id} onClick={() => run(() => open(x))}>
-                {x.version}
-              </button>
+            {links.map(([path, label, Icon]) => (
+              <a
+                key={path}
+                href={"/" + path}
+                className={section === path ? "active" : ""}
+                onClick={(e) => {
+                  if (path && !me.id) {
+                    e.preventDefault();
+                    sign();
+                  }
+                }}
+              >
+                <Icon />
+                {t(label)}
+              </a>
             ))}
           </nav>
-          <footer>
-            {item.state === "published" && (
-              <>
-                <a
-                  className="active"
-                  href={api + "versions/" + item.id + "/download"}
-                >
-                  {t[17]}
-                </a>
-                {me.name && (
+          <form
+            className="search row"
+            action={saved ? "/favorites" : section === "authors" ? url.pathname : "/"}
+          >
+            <Search />
+            <input
+              key={route}
+              type="search"
+              name="q"
+              aria-label={t("search")}
+              defaultValue={params.get("q") || ""}
+              placeholder={t("search")}
+            />
+            {["category", "sort"].map((k) =>
+              params.get(k) ? <input type="hidden" key={k} name={k} value={params.get(k)!} /> : null,
+            )}
+          </form>
+          <div className="row controls">
+            <button title={t("language")} aria-label={t("language")} onClick={() => open("language")}>
+              <Globe2 />
+            </button>
+            <button title={t("theme")} aria-label={t("theme")} onClick={() => open("theme")}>
+              <Mode />
+            </button>
+            <button className="primary signin" onClick={() => open(me.id ? "account" : "login")}>
+              <UserRound />
+              {me.name || t("login")}
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="container">
+        {error ? (
+          <div className="empty">
+            <h2>{t(["missing", "denied"].includes(error) ? error : "error")}</h2>
+            <button className="primary" onClick={error === "denied" ? sign : reload}>
+              {t(error === "denied" ? "login" : "retry")}
+            </button>
+          </div>
+        ) : !result ? (
+          <div className="skeleton" aria-live="polite">
+            {t("loading")}
+          </div>
+        ) : result.detail ? (
+          <>
+            <a className="back row" href="/">
+              <ArrowLeft />
+              {t("explore")}
+            </a>
+            <Details item={result.detail} versions={result.rows} actions={actions} />
+          </>
+        ) : dashboard ? (
+          <Dashboard
+            items={result.rows}
+            review={review}
+            stats={result.stats}
+            filter={filter}
+            actions={actions}
+            upload={upload}
+            reload={reload}
+          />
+        ) : (
+          <>
+            {!!result.picks?.length && <Featured items={result.picks} actions={actions} />}
+            <Catalog
+              items={result.rows}
+              actions={actions}
+              filter={filter}
+              heading={
+                saved
+                  ? t("saved")
+                  : section === "authors"
+                    ? "@" + (result.rows[0]?.author || id)
+                    : t("discover")
+              }
+            />
+            {empty && (
+              <div className="empty">
+                <PackageOpen size={40} />
+                <h2>{t("empty")}</h2>
+                {filtered ? (
+                  <a className="soft" href={url.pathname}>
+                    {t("clear")}
+                  </a>
+                ) : section ? (
+                  <a href="/" className="soft">
+                    {t("explore")}
+                  </a>
+                ) : (
                   <>
-                    <button
-                      onClick={() =>
-                        run(async () => {
-                          await call(
-                            "favorites/" + item.work,
-                            saved ? "DELETE" : "PUT",
-                          );
-                          await reload();
-                        })
-                      }
-                    >
-                      {saved ? "♥" : "♡"}
-                    </button>
-                    <button
-                      onClick={() =>
-                        run(async () => {
-                          const reason = prompt(t[19]);
-                          if (reason) {
-                            await call("reports", "POST", {
-                              version: item.id,
-                              reason,
-                            });
-                            I(undefined);
-                          }
-                        })
-                      }
-                    >
-                      {t[10]}
+                    <p>{t("first")}</p>
+                    <button className="primary" onClick={upload}>
+                      {t("upload")}
                     </button>
                   </>
                 )}
-              </>
+              </div>
             )}
-            {item.owner === me.id &&
-              ["draft", "rejected"].includes(item.state) && (
-                <button
-                  onClick={() =>
-                    run(async () => {
-                      await call("versions/" + item.id + "/submit", "POST");
-                      I(undefined);
-                      await reload();
-                    })
-                  }
+          </>
+        )}
+        {result && !result.detail && !error && (
+          <div className="pager row">
+            {offset > 0 && (
+              <button
+                className="soft"
+                onClick={() => update({ offset: String(Math.max(0, offset - limit)), item: "" })}
+              >
+                <ChevronLeft />
+                {t("previous")}
+              </button>
+            )}
+            {result.rows.length === limit && (
+              <button
+                className="soft"
+                onClick={() => update({ offset: String(offset + limit), item: "" })}
+              >
+                {t("next")}
+                <ChevronRight />
+              </button>
+            )}
+          </div>
+        )}
+      </main>
+      <footer className="container row spread">
+        <span>© Mochira</span>
+        <button className="row" onClick={upload}>
+          <Upload />
+          {t("upload")}
+        </button>
+      </footer>
+      {dialog === "upload" ? (
+        <UploadForm
+          t={t}
+          close={close}
+          done={() => {
+            close();
+            if (section === "studio") {
+              update({ filter: "", item: "" });
+              reload();
+            } else location.assign("/studio");
+          }}
+        />
+      ) : (
+        dialog && (
+          <Modal
+            t={t}
+            title={decision ? t(decision.key) : dialog === "account" ? me.name! : t(dialog)}
+            close={() => {
+              if (!busy) close();
+            }}
+          >
+            <div className="stack">
+              {notice && notice !== "done" && (
+                <p role="alert">{t(["missing", "denied"].includes(notice) ? notice : "error")}</p>
+              )}
+              {dialog === "login" && loginLinks}
+              {dialog === "account" && (
+                <>
+                  <button className="primary" onClick={upload}>
+                    {t("upload")}
+                  </button>
+                  <button
+                    className="soft"
+                    onClick={() =>
+                      run(async () => {
+                        await call("me", "POST");
+                        location.assign("/");
+                      })
+                    }
+                  >
+                    {t("logout")}
+                  </button>
+                </>
+              )}
+              {dialog === "language" &&
+                Object.entries(languages).map(([k, v]) => (
+                  <button
+                    key={k}
+                    className="soft"
+                    onClick={() => {
+                      language(k as Lang);
+                      localStorage.setItem("language", k);
+                      close();
+                    }}
+                  >
+                    {v}
+                    {k === lang && <CheckCircle2 />}
+                  </button>
+                ))}
+              {dialog === "theme" &&
+                Object.entries(modes).map(([k, Icon]) => (
+                  <button
+                    className="soft"
+                    key={k}
+                    onClick={() => {
+                      theme(k);
+                      localStorage.setItem("theme", k);
+                      close();
+                    }}
+                  >
+                    <Icon />
+                    {t(k)}
+                    {mode === k && <CheckCircle2 />}
+                  </button>
+                ))}
+              {decision && (
+                <form
+                  className="stack"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const { item, key } = decision;
+                    const reason = String(new FormData(e.currentTarget).get("reason") || "").trim();
+                    run(() =>
+                      key === "report"
+                        ? call("reports", "POST", { version: item.id, reason })
+                        : key === "submit"
+                          ? call("versions/" + item.id + "/submit", "POST")
+                          : call("reviews/" + item.id + "/decision", "POST", {
+                              decision: key === "unfeature" ? "feature" : key,
+                              reason,
+                            }),
+                    );
+                  }}
                 >
-                  {t[15]}
-                </button>
+                  <strong>
+                    {decision.item.name} · v{decision.item.version}
+                  </strong>
+                  {["report", "reject", "remove"].includes(decision.key) && (
+                    <textarea placeholder={t("reason")} required name="reason" maxLength={2000} />
+                  )}
+                  <button className="primary" disabled={busy}>
+                    {t("confirm")}
+                  </button>
+                </form>
               )}
-            {me.staff &&
-              item.owner !== me.id &&
-              ["approve", "reject", "remove", "feature"].map(
-                (decision, i) =>
-                  (i < 2
-                    ? item.state === "pending"
-                    : item.state === "published") && (
-                    <button
-                      key={decision}
-                      onClick={() =>
-                        run(async () => {
-                          const reason =
-                            i === 1 || i === 2 ? prompt(t[19]) : "";
-                          if (reason === null) return;
-                          await call(
-                            "reviews/" + item.id + "/decision",
-                            "POST",
-                            { decision, reason },
-                          );
-                          I(undefined);
-                          await reload();
-                        })
-                      }
-                    >
-                      {t[11 + i]}
-                    </button>
-                  ),
-              )}
-          </footer>
-        </aside>
+            </div>
+          </Modal>
+        )
       )}
-      {error && <output onClick={() => E("")}>{error} ×</output>}
-    </main>
+      {notice && !dialog && (
+        <div className="toast" role="status">
+          {t(["done", "missing", "denied"].includes(notice) ? notice : "error")}
+        </div>
+      )}
+    </>
   );
 }

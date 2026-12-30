@@ -116,7 +116,7 @@
         "summary": "Browse published works",
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Public catalog with thumbnail and motion effect metadata for each listing."
           },
           "default": {
             "description": "Error"
@@ -327,7 +327,7 @@
         "summary": "Read metadata and preview",
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Version details and validated preview, including optional cursor thumbnails for newly validated packages."
           },
           "default": {
             "description": "Error"
@@ -560,6 +560,68 @@
           },
           "default": {
             "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "queue",
+            "in": "query",
+            "description": "Set to 1 for the staff review queue. Omit for your submissions.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Skip this many versions. Pages contain up to 100 entries, newest first.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999999
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "Version status or versions with reports.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "checking",
+                "draft",
+                "pending",
+                "published",
+                "rejected",
+                "invalid",
+                "removed",
+                "reports"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/dashboard/stats": {
+      "get": {
+        "summary": "Current creator totals for works, stars, downloads and pending versions",
+        "responses": {
+          "200": {
+            "description": "Creator totals"
+          },
+          "403": {
+            "description": "Authentication required"
           }
         },
         "security": [

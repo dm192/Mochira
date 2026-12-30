@@ -35,6 +35,9 @@ def info(v, full=False):
     )
     if full:
         d["preview"] = v.preview
+        d["featured"] = v.work.featured
+        d["downloads"] = Audit.objects.filter(version__work=v.work, action="download").count()
+        d["stars"] = v.work.favorite_set.count()
     if v.state != "published":
         d["reason"] = v.reason
     return d
@@ -109,6 +112,11 @@ def works(request):
     if not re.fullmatch("[0-9]{1,6}", p.get("offset", "0")):
         raise ValidationError("Invalid offset")
     start = min(100000, int(p.get("offset", 0)))
+    saved = (
+        set(request.user.favorite_set.values_list("work_id", flat=True))
+        if request.user.is_authenticated
+        else set()
+    )
     out = []
     for w in rows[start : start + 48]:
         v = latest(w)
@@ -119,6 +127,10 @@ def works(request):
                 stars=w.stars,
                 featured=w.featured,
                 thumbnail=v.preview.get("cover", ""),
+                # Keep textures and full sampled timelines off catalog pages.
+                accent=v.preview.get("motion", {}).get("color", "#ff679c"),
+                effects=[fx["type"] for fx in v.preview.get("motion", {}).get("effects", [])],
+                saved=request.user.is_authenticated and w.pk in saved,
             )
         )
     return Response(out)
@@ -211,21 +223,34 @@ def favorite(request, key):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def dashboard(request):
-    if request.query_params.get("queue") and request.user.is_staff:
+    if request.query_params.get("queue"):
+        if not request.user.is_staff:
+            raise PermissionDenied()
         rows = Version.objects.filter(Q(state="pending") | Q(audit__action="report")).distinct()
     else:
         rows = Version.objects.filter(work__owner=request.user)
+    if request.query_params.get("filter") == "reports":
+        rows = rows.filter(audit__action="report").distinct()
+    elif request.query_params.get("filter"):
+        rows = rows.filter(state=request.query_params["filter"])
+    offset = request.query_params.get("offset", "0")
+    if not re.fullmatch(r"[0-9]{1,6}", offset):
+        raise ValidationError("Invalid offset")
+    start = int(offset)
     return Response(
         [
             dict(
                 info(v),
+                thumbnail=v.preview.get("cover", ""),
                 reports=(
                     list(v.audit_set.filter(action="report").values_list("message", flat=True))
                     if request.user.is_staff
                     else []
                 ),
             )
-            for v in rows.order_by("-created")[:100]
+            for v in rows.select_related("work__owner__profile").order_by("-created")[
+                start : start + 100
+            ]
         ]
     )
 
@@ -276,6 +301,20 @@ def decision(request, pk=None):
     return Response(info(v))
 
 
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def stats(request):
+    works = Work.objects.filter(owner=request.user)
+    return Response(
+        dict(
+            works=works.filter(versions__isnull=False).distinct().count(),
+            pending=Version.objects.filter(work__in=works, state="pending").count(),
+            downloads=Audit.objects.filter(version__work__in=works, action="download").count(),
+            stars=Favorite.objects.filter(work__in=works).count(),
+        )
+    )
+
+
 urlpatterns = [
     path("auth/start", auth.begin),
     path("auth/callback", auth.callback),
@@ -294,5 +333,6 @@ for route, view in [
     ("reviews/<int:pk>/decision", decision),
     ("reports", decision),
     ("dashboard", dashboard),
+    ("dashboard/stats", stats),
 ]:
     urlpatterns.append(path("api/v1/" + route, view))

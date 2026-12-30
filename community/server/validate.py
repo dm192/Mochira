@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "motion"))
 from pack import preview
 
 try:
-    result = preview(sys.argv[1])
+    result = preview(sys.argv[1], role_thumbnails=True)
     if sum(map(len, result["images"].values())) > 4 << 20:
         raise ValueError("Preview budget exceeded")
     print(json.dumps(result))
